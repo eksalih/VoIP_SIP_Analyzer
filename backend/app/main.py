@@ -1,21 +1,31 @@
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+import asyncio
+import os
 from contextlib import asynccontextmanager
 
-from app.db.database import init_db
-from app.api import calls, analytics, upload, health, replay, capture_files, export
+from app.db.database import init_db, AsyncSessionLocal
+from app.services.retention import retention_loop
+from app.api import calls, analytics, upload, health, replay, capture_files, export, auth, users, capture
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await init_db()
-    yield
+    await auth.bootstrap_admin(AsyncSessionLocal)
+    task = asyncio.create_task(
+        retention_loop(AsyncSessionLocal, float(os.getenv("RETENTION_INTERVAL_SECONDS", 3600)))
+    )
+    try:
+        yield
+    finally:
+        task.cancel()
 
 
 app = FastAPI(
     title="VoIP SIP Analyzer",
     description="SIP packet capture analysis and call validation platform",
-    version="2.2.0",
+    version="2.3.0",
     lifespan=lifespan,
 )
 
@@ -27,10 +37,20 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(auth.router, prefix="/auth", tags=["Auth"])
+app.include_router(users.router, prefix="/users", tags=["Users"])
+app.include_router(users.audit_router, prefix="/audit", tags=["Audit"])
+app.include_router(capture.router, prefix="/capture", tags=["Capture"],
+                   dependencies=[Depends(auth.require("calls.view_all"))])
 app.include_router(health.router, prefix="/health", tags=["Health"])
-app.include_router(upload.router, prefix="/upload-pcap", tags=["Upload"])
+app.include_router(upload.router, prefix="/upload-pcap", tags=["Upload"],
+                   dependencies=[Depends(auth.require("analysis.use"))])
 app.include_router(calls.router, prefix="/calls", tags=["Calls"])
-app.include_router(capture_files.router, prefix="/capture-files", tags=["Capture Files"])
-app.include_router(analytics.router, prefix="/analytics", tags=["Analytics"])
-app.include_router(replay.router, prefix="/replay-test", tags=["Replay"])
-app.include_router(export.router, prefix="/export", tags=["Export"])
+app.include_router(capture_files.router, prefix="/capture-files", tags=["Capture Files"],
+                   dependencies=[Depends(auth.require("calls.view_all"))])
+app.include_router(analytics.router, prefix="/analytics", tags=["Analytics"],
+                   dependencies=[Depends(auth.require("calls.view_all"))])
+app.include_router(replay.router, prefix="/replay-test", tags=["Replay"],
+                   dependencies=[Depends(auth.require("analysis.use"))])
+app.include_router(export.router, prefix="/export", tags=["Export"],
+                   dependencies=[Depends(auth.require("calls.view_all"))])

@@ -1,4 +1,4 @@
-export type CallStatus = "ANSWERED" | "MISSED" | "REJECTED" | "FAILED" | "CANCELLED" | "UNKNOWN";
+export type CallStatus = "ANSWERED" | "MISSED" | "REJECTED" | "FAILED" | "CANCELLED" | "UNKNOWN" | "IN_PROGRESS";
 
 export interface SIPEvent {
   id: number;
@@ -43,6 +43,7 @@ export interface Call {
   user_agent: string | null;
   vendor: string | null;
   vendor_category: string | null;
+  source: "upload" | "live";
   has_audio: boolean;
   audio_codec: string | null;
   audio_duration: number | null;
@@ -118,4 +119,42 @@ export interface BatchUploadResult {
   execution_time: number;
   combined_summary: Record<string, number>;
   files: UploadResult[];
+}
+
+export interface AuthUser {
+  id: number;
+  username: string;
+  display_name: string | null;
+  role: "admin" | "supervisor" | "user";
+  extensions: string[];
+  permissions: string[];
+}
+
+export interface AdminUser extends AuthUser {
+  is_active: boolean;
+  last_login: string | null;
+}
+
+export interface AuditEntry {
+  id: number;
+  timestamp: string | null;
+  username: string | null;
+  action: string;
+  call_id: number | null;
+  ip: string | null;
+  detail: string | null;
+}
+
+export interface CaptureStatus {
+  state: "running" | "stopped" | "stale" | "not_configured";
+  interface?: string;
+  error?: string;
+  filter?: string;
+  recording_enabled?: boolean;
+  packets?: number;
+  dropped?: number;
+  open_calls?: number;
+  calls_finalized?: number;
+  errors?: number;
+  age_seconds?: number;
 }
