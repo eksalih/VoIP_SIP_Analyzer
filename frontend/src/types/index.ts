@@ -158,3 +158,23 @@ export interface CaptureStatus {
   errors?: number;
   age_seconds?: number;
 }
+
+export interface OverviewHour { hour: string; total: number; answered: number; missed: number; other: number; }
+export interface Overview {
+  window_hours: number;
+  generated_at: string;
+  total: number;
+  answered: number;
+  missed: number;
+  rejected: number;
+  failed: number;
+  cancelled: number;
+  unknown: number;
+  in_progress: number;
+  answer_rate: number | null;
+  avg_talk_seconds: number | null;
+  hourly: OverviewHour[];
+  busiest_extensions: { extension: string; calls: number }[];
+  most_missed_extensions: { extension: string; missed: number }[];
+  recordings: { count: number; bytes?: number };
+}

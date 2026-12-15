@@ -1,0 +1,136 @@
+import { useCallback, useEffect, useState } from "react";
+import { api } from "../utils/api";
+import { useAuth } from "../utils/AuthContext";
+import { can } from "../utils/auth";
+import { formatBytes, formatDuration, parseServerTime } from "../utils/format";
+import CaptureBanner from "../components/shared/CaptureBanner";
+import type { CaptureStatus, Overview as OverviewData } from "../types";
+
+const WINDOWS = [6, 24, 72];
+const REFRESH_MS = 30000;
+
+export default function Overview() {
+  const { user } = useAuth();
+  const viewAll = can(user, "calls.view_all");
+  const [hours, setHours] = useState(24);
+  const [data, setData] = useState<OverviewData | null>(null);
+  const [status, setStatus] = useState<CaptureStatus | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      setData(await api.getOverview(hours));
+      if (viewAll) setStatus(await api.getCaptureStatus());
+      setError(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not load the overview");
+    }
+  }, [hours, viewAll]);
+
+  useEffect(() => {
+    load();
+    const t = setInterval(() => { if (!document.hidden) load(); }, REFRESH_MS);
+    return () => clearInterval(t);
+  }, [load]);
+
+  const max = data ? Math.max(1, ...data.hourly.map((h) => h.total)) : 1;
+  // Label roughly every fourth bar so the axis stays readable at any window size
+  const step = data ? Math.max(1, Math.ceil(data.hourly.length / 8)) : 1;
+
+  return (
+    <div className="page">
+      <div className="page-header">
+        <h1 className="page-title">Overview</h1>
+        <p className="page-subtitle">
+          {viewAll ? "All monitored calls" : "Calls for your extensions"} · last {hours} hours
+        </p>
+      </div>
+
+      <div className="ov-window">
+        {WINDOWS.map((w) => (
+          <button key={w} className={w === hours ? "active" : ""} onClick={() => setHours(w)}>{w}h</button>
+        ))}
+      </div>
+
+      {viewAll && status && <CaptureBanner s={status} />}
+      {error && <div className="upload-error-banner">{error}</div>}
+
+      {!data ? (
+        !error && <div className="loading-state"><div className="spinner" /></div>
+      ) : data.total === 0 ? (
+        <div className="empty-state"><p>No calls in the last {hours} hours.</p></div>
+      ) : (
+        <>
+          <div className="kpi-grid">
+            <div className="kpi-card"><span className="kpi-value">{data.total}</span><span className="kpi-label">Calls</span></div>
+            <div className="kpi-card answered"><span className="kpi-value">{data.answered}</span><span className="kpi-label">Answered</span></div>
+            <div className="kpi-card missed"><span className="kpi-value">{data.missed}</span><span className="kpi-label">Missed</span></div>
+            {data.rejected > 0 && <div className="kpi-card rejected"><span className="kpi-value">{data.rejected}</span><span className="kpi-label">Rejected</span></div>}
+            {data.failed > 0 && <div className="kpi-card failed"><span className="kpi-value">{data.failed}</span><span className="kpi-label">Failed</span></div>}
+            {data.in_progress > 0 && <div className="kpi-card"><span className="kpi-value">{data.in_progress}</span><span className="kpi-label">In progress</span></div>}
+            {data.answer_rate !== null && <div className="kpi-card"><span className="kpi-value">{data.answer_rate}%</span><span className="kpi-label">Answer rate</span></div>}
+            {data.avg_talk_seconds !== null && <div className="kpi-card"><span className="kpi-value">{formatDuration(data.avg_talk_seconds)}</span><span className="kpi-label">Avg talk time</span></div>}
+            {data.recordings.count > 0 && (
+              <div className="kpi-card">
+                <span className="kpi-value">{data.recordings.count}</span>
+                <span className="kpi-label">
+                  Recordings{data.recordings.bytes !== undefined ? ` · ${formatBytes(data.recordings.bytes)}` : ""}
+                </span>
+              </div>
+            )}
+          </div>
+
+          <div className="ov-panel">
+            <h3>Calls per hour</h3>
+            <div className="ov-bars">
+              {data.hourly.map((h) => (
+                <div
+                  key={h.hour}
+                  className="ov-bar"
+                  title={`${parseServerTime(h.hour).toLocaleString([], { weekday: "short", hour: "numeric" })}: ${h.total} calls (${h.answered} answered, ${h.missed} missed)`}
+                >
+                  <span className="o" style={{ height: `${(h.other / max) * 100}%` }} />
+                  <span className="m" style={{ height: `${(h.missed / max) * 100}%` }} />
+                  <span className="a" style={{ height: `${(h.answered / max) * 100}%` }} />
+                </div>
+              ))}
+            </div>
+            <div className="ov-axis">
+              {data.hourly.map((h, i) => (
+                <span key={h.hour}>
+                  {i % step === 0 ? parseServerTime(h.hour).toLocaleTimeString([], { hour: "numeric" }) : ""}
+                </span>
+              ))}
+            </div>
+            <div className="ov-legend">
+              <span><i style={{ background: "var(--green)" }} />Answered</span>
+              <span><i style={{ background: "var(--orange)" }} />Missed</span>
+              <span><i style={{ background: "var(--gray)" }} />Other</span>
+            </div>
+          </div>
+
+          <div className="ov-lists">
+            <div className="ov-panel">
+              <h3>{viewAll ? "Busiest extensions" : "Your extensions"}</h3>
+              <ul className="ov-rank">
+                {data.busiest_extensions.map((e) => (
+                  <li key={e.extension}><span>{e.extension}</span><b>{e.calls} calls</b></li>
+                ))}
+              </ul>
+            </div>
+            {data.most_missed_extensions.length > 0 && (
+              <div className="ov-panel">
+                <h3>Most missed calls</h3>
+                <ul className="ov-rank">
+                  {data.most_missed_extensions.map((e) => (
+                    <li key={e.extension}><span>{e.extension}</span><b>{e.missed} missed</b></li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

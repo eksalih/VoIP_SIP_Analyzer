@@ -1,0 +1,135 @@
+"""
+Overview dashboard data (beta).
+
+One call returns everything the Overview page shows for a rolling window ending now:
+totals by outcome, calls per hour, the busiest and most-missed extensions and the
+recordings kept. Everything is scoped by the same rule as the call list, so a normal
+user only ever sees numbers for calls involving their own extensions.
+"""
+import asyncio
+import os
+from collections import Counter
+from datetime import datetime, timedelta, timezone
+
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.api.auth import require
+from app.db.database import get_db
+from app.models.call import Call, CallStatus
+from app.models.user import User
+from app.services.audio_storage import resolve_audio_path
+from app.services.permissions import call_scope, has_permission
+
+router = APIRouter()
+
+FINISHED = (
+    CallStatus.ANSWERED, CallStatus.MISSED, CallStatus.REJECTED,
+    CallStatus.FAILED, CallStatus.CANCELLED,
+)
+
+
+def _utc_now() -> datetime:
+    """Call times are stored as naive UTC, so compare against naive UTC."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+def _recordings_size(paths: list[str]) -> int:
+    total = 0
+    for rel in paths:
+        full = resolve_audio_path(rel)
+        if full:
+            try:
+                total += os.path.getsize(full)
+            except OSError:
+                pass
+    return total
+
+
+@router.get("")
+async def overview(
+    hours: int = Query(24, ge=1, le=72, description="Size of the rolling window, in hours"),
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require("calls.view_all", "calls.view_own")),
+):
+    now = _utc_now()
+    since = now - timedelta(hours=hours)
+
+    q = select(
+        Call.status, Call.start_time, Call.caller, Call.called,
+        Call.talk_duration, Call.audio_path,
+    ).where(Call.start_time >= since, Call.start_time <= now + timedelta(minutes=5))
+    scope = call_scope(user)
+    if scope is not None:
+        q = q.where(scope)
+    rows = (await db.execute(q)).all()
+
+    view_all = has_permission(user, "calls.view_all")
+    own = set(user.extension_list) if not view_all else None
+
+    by_status: Counter = Counter()
+    per_hour: dict[datetime, Counter] = {}
+    busy: Counter = Counter()
+    missed: Counter = Counter()
+    talk = []
+    recordings = []
+
+    for status, start, caller, called, talk_s, audio in rows:
+        key = status.value if hasattr(status, "value") else str(status)
+        by_status[key] += 1
+
+        bucket = start.replace(minute=0, second=0, microsecond=0)
+        per_hour.setdefault(bucket, Counter())[key] += 1
+
+        # A normal user only gets rankings for their own extensions.
+        for ext in {caller, called}:
+            if ext and (own is None or ext in own):
+                busy[ext] += 1
+        if key == "MISSED" and called and (own is None or called in own):
+            missed[called] += 1
+
+        if key == "ANSWERED" and talk_s:
+            talk.append(talk_s)
+        if audio:
+            recordings.append(audio)
+
+    finished = sum(by_status[s.value] for s in FINISHED)
+    answered = by_status["ANSWERED"]
+
+    # One bucket per hour in the window (oldest first), including quiet hours.
+    first = since.replace(minute=0, second=0, microsecond=0)
+    hourly = []
+    for i in range(hours + 1):
+        h = first + timedelta(hours=i)
+        c = per_hour.get(h, Counter())
+        hourly.append({
+            "hour": h.isoformat(),
+            "total": sum(c.values()),
+            "answered": c["ANSWERED"],
+            "missed": c["MISSED"],
+            "other": sum(c.values()) - c["ANSWERED"] - c["MISSED"],
+        })
+
+    result = {
+        "window_hours": hours,
+        "generated_at": now.isoformat(),
+        "total": len(rows),
+        "answered": answered,
+        "missed": by_status["MISSED"],
+        "rejected": by_status["REJECTED"],
+        "failed": by_status["FAILED"],
+        "cancelled": by_status["CANCELLED"],
+        "unknown": by_status["UNKNOWN"],
+        "in_progress": by_status["IN_PROGRESS"],
+        "answer_rate": round(100 * answered / finished, 1) if finished else None,
+        "avg_talk_seconds": round(sum(talk) / len(talk), 1) if talk else None,
+        "hourly": hourly,
+        "busiest_extensions": [{"extension": e, "calls": n} for e, n in busy.most_common(5)],
+        "most_missed_extensions": [{"extension": e, "missed": n} for e, n in missed.most_common(5)],
+        "recordings": {"count": len(recordings)},
+    }
+    # Disk usage is only meaningful (and only shown) to people who can see every call.
+    if view_all:
+        result["recordings"]["bytes"] = await asyncio.to_thread(_recordings_size, recordings)
+    return result

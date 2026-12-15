@@ -12,6 +12,7 @@ interface Props {
 }
 
 const NAV_ITEMS: { id: Page; label: string; icon: string }[] = [
+  { id: "overview",  label: "Overview",    icon: "🏠" },
   { id: "dashboard", label: "Call Log",    icon: "📋" },
   { id: "live",      label: "Live Calls",  icon: "🔴" },
   { id: "analytics", label: "Analytics",  icon: "📊" },

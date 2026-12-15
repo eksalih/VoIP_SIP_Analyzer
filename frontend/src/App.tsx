@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import Overview from "./pages/Overview";
 import Dashboard from "./pages/Dashboard";
 import CallDetail from "./pages/CallDetail";
 import Analytics from "./pages/Analytics";
@@ -14,20 +15,20 @@ import { AuthContext } from "./utils/AuthContext";
 import type { AuthUser } from "./types";
 import "./App.css";
 
-export type Page = "dashboard" | "live" | "analytics" | "replay" | "users" | "audit";
+export type Page = "overview" | "dashboard" | "live" | "analytics" | "replay" | "users" | "audit";
 
 export default function App() {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [checking, setChecking] = useState(() => getToken() !== null);
   const [notice, setNotice] = useState<string | undefined>();
-  const [page, setPage] = useState<Page>("dashboard");
+  const [page, setPage] = useState<Page>("overview");
   const [selectedCallId, setSelectedCallId] = useState<number | null>(null);
 
   const logout = useCallback(() => {
     setToken(null);
     setUser(null);
     setSelectedCallId(null);
-    setPage("dashboard");
+    setPage("overview");
   }, []);
 
   // Restore the session from a saved token
@@ -49,12 +50,12 @@ export default function App() {
   }
 
   // Pages a role may not use are never offered; fall back to the call log.
-  const allowed: Page[] = ["dashboard", "live"];
+  const allowed: Page[] = ["overview", "dashboard", "live"];
   if (can(user, "calls.view_all")) allowed.push("analytics");
   if (can(user, "analysis.use")) allowed.push("replay");
   if (can(user, "users.manage")) allowed.push("users");
   if (can(user, "audit.view")) allowed.push("audit");
-  const current: Page = allowed.includes(page) ? page : "dashboard";
+  const current: Page = allowed.includes(page) ? page : "overview";
 
   return (
     <AuthContext.Provider value={{ user, logout }}>
@@ -65,6 +66,7 @@ export default function App() {
           onNavigate={(p) => { setPage(p); setSelectedCallId(null); }}
         />
         <main className="app-main">
+          {current === "overview" && <Overview />}
           {current === "dashboard" && selectedCallId === null && <Dashboard onSelectCall={setSelectedCallId} />}
           {current === "dashboard" && selectedCallId !== null && (
             <CallDetail callId={selectedCallId} onBack={() => setSelectedCallId(null)} />
