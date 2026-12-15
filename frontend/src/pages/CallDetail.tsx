@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { api } from "../utils/api";
-import { formatDateTime, formatDuration } from "../utils/format";
+import { formatDateTime, formatDateTimeMs, formatDuration } from "../utils/format";
 import StatusBadge from "../components/shared/StatusBadge";
 import VendorBadge from "../components/shared/VendorBadge";
 import SIPLadder from "../components/calls/SIPLadder";
@@ -171,9 +171,7 @@ export default function CallDetail({ callId, onBack }: Props) {
                 <tr key={ev.id} className="call-row" onClick={() => setSelectedEvent(ev)}>
                   <td>{i + 1}</td>
                   <td style={{ fontSize: "12px" }}>
-                    {ev.timestamp
-                      ? new Date(ev.timestamp).toISOString().replace("T", " ").slice(0, 23)
-                      : "—"}
+                    {formatDateTimeMs(ev.timestamp)}
                   </td>
                   <td>{ev.source_ip || "—"}</td>
                   <td>{ev.destination_ip || "—"}</td>

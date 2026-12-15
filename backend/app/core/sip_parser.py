@@ -17,7 +17,7 @@ see PREFERRED_PARSER below.
 import os
 import re
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 from dataclasses import dataclass, field
 from typing import Optional
 
@@ -175,7 +175,8 @@ def build_sip_packet(
     p = SIPPacket()
     p.raw_message = payload
     if timestamp is not None:
-        p.timestamp = datetime.fromtimestamp(float(timestamp))
+        # Stored as naive UTC; the UI converts to the viewer's local time
+        p.timestamp = datetime.fromtimestamp(float(timestamp), timezone.utc).replace(tzinfo=None)
     p.source_ip = source_ip
     p.destination_ip = destination_ip
     p.source_port = source_port

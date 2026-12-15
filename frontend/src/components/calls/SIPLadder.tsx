@@ -1,5 +1,5 @@
 import type { SIPEvent } from "../../types";
-import { formatTime, sipEventLabel } from "../../utils/format";
+import { formatTime, parseServerTime, sipEventLabel } from "../../utils/format";
 
 interface Props {
   events: SIPEvent[];
@@ -42,7 +42,7 @@ export default function SIPLadder({ events, sourceIp, destIp }: Props) {
   const sortedEvents = [...events].sort((a, b) => {
     if (!a.timestamp) return 1;
     if (!b.timestamp) return -1;
-    return new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime();
+    return parseServerTime(a.timestamp).getTime() - parseServerTime(b.timestamp).getTime();
   });
 
   const callerLabel = sourceIp || "Caller";

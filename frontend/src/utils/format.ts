@@ -28,9 +28,27 @@ export function formatDuration(seconds: number | null): string {
   return `${m}m ${s}s`;
 }
 
+/**
+ * The server stores times in UTC without a timezone marker ("2026-11-24T10:49:20").
+ * A browser would read that as local time and show it hours off, so it is parsed as UTC
+ * and displayed in the viewer's own timezone.
+ */
+export function parseServerTime(iso: string): Date {
+  return new Date(/(Z|[+-]\d\d:?\d\d)$/.test(iso) ? iso : `${iso}Z`);
+}
+
+/** Local date and time with milliseconds, for SIP message timestamps. */
+export function formatDateTimeMs(iso: string | null): string {
+  if (!iso) return "—";
+  const d = parseServerTime(iso);
+  const pad = (n: number, w = 2) => String(n).padStart(w, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ` +
+    `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.${pad(d.getMilliseconds(), 3)}`;
+}
+
 export function formatDateTime(iso: string | null): string {
   if (!iso) return "—";
-  return new Date(iso).toLocaleString(undefined, {
+  return parseServerTime(iso).toLocaleString(undefined, {
     month: "short", day: "numeric",
     hour: "2-digit", minute: "2-digit", second: "2-digit",
   });
@@ -38,7 +56,7 @@ export function formatDateTime(iso: string | null): string {
 
 export function formatTime(iso: string | null): string {
   if (!iso) return "—";
-  return new Date(iso).toLocaleTimeString(undefined, {
+  return parseServerTime(iso).toLocaleTimeString(undefined, {
     hour: "2-digit", minute: "2-digit", second: "2-digit",
   });
 }
