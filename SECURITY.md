@@ -2,7 +2,7 @@
 
 ## Overview
 
-The VoIP SIP Analyzer project takes security seriously. This document outlines our security policies, supported versions, and how to responsibly disclose security vulnerabilities.
+The Magicalsip project takes security seriously. This document outlines our security policies, supported versions, and how to responsibly disclose security vulnerabilities.
 
 We are committed to:
 - Addressing security vulnerabilities promptly and responsibly
@@ -25,7 +25,7 @@ We support the following versions with security updates and patches:
 
 ### Confidential Disclosure
 
-If you discover a security vulnerability in VoIP SIP Analyzer, **please do not open a public issue**. Instead, report it confidentially to the security team.
+If you discover a security vulnerability in Magicalsip, **please do not open a public issue**. Instead, report it confidentially to the security team.
 
 **Report vulnerabilities by:**
 - Email: security@github.com

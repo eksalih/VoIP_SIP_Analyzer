@@ -9,7 +9,7 @@ services:
         # parser backend. Not required -- Scapy (the default) has no
         # external binary dependency.
         INSTALL_TSHARK: "false"
-    container_name: voip-backend
+    container_name: magicalsip-backend
     ports:
       - "8000:8000"
     env_file:
@@ -52,7 +52,7 @@ services:
   capture:
     build:
       context: ./backend
-    container_name: voip-capture
+    container_name: magicalsip-capture
     profiles: ["capture"]
     command: ["python", "-m", "app.capture"]
     # Host networking exposes the host's real NICs to the container; NET_RAW/NET_ADMIN allow sniffing.
@@ -86,7 +86,7 @@ services:
         # host's address on port 8000. Override in a .env at the repo root
         # or pass --build-arg directly if self-hosting on a LAN/different host.
         VITE_API_URL: ${VITE_API_URL:-http://localhost:8000}
-    container_name: voip-frontend
+    container_name: magicalsip-frontend
     ports:
       - "3000:80"
     depends_on:

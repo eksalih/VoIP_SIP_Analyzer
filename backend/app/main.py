@@ -23,7 +23,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="VoIP SIP Analyzer",
+    title="Magicalsip",
     description="SIP packet capture analysis and call validation platform",
     version="2.3.0",
     lifespan=lifespan,

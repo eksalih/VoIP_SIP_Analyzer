@@ -35,7 +35,7 @@ export default function Sidebar({ currentPage, onNavigate, allowedPages }: Props
     <aside className="sidebar">
       <div className="sidebar-brand">
         <span className="brand-icon">📡</span>
-        <span className="brand-text">SIP Analyzer</span>
+        <span className="brand-text">Magicalsip</span>
       </div>
       <nav className="sidebar-nav">
         {NAV_ITEMS.filter((i) => allowedPages.includes(i.id)).map((item) => (

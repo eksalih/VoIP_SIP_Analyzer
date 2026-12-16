@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# One-command setup for VoIP SIP Analyzer.
+# One-command setup for Magicalsip.
 # Checks prerequisites, prepares config, builds, and starts the stack.
 #
 # Usage: ./setup.sh
@@ -19,7 +19,7 @@ warn()  { echo -e "${YELLOW}!${RESET} $1"; }
 fail()  { echo -e "${RED}✗${RESET} $1"; exit 1; }
 
 echo ""
-echo -e "${BOLD}VoIP SIP Analyzer — Setup${RESET}"
+echo -e "${BOLD}Magicalsip — Setup${RESET}"
 echo "================================================"
 echo ""
 

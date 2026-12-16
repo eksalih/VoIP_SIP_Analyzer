@@ -1,4 +1,4 @@
-# VoIP SIP Analyzer
+# Magicalsip
 
 A self-hosted web app for understanding what happens on your phone system. It tells you which calls were answered, missed, rejected, cancelled or failed, how good the audio was, and lets you listen back to recorded calls.
 

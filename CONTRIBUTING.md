@@ -1,4 +1,4 @@
-# Contributing to VoIP SIP Analyzer
+# Contributing to Magicalsip
 
 Thanks for considering a contribution. This project exists to make vendor
 interoperability testing for SIP/VoIP equipment easier and more accessible —

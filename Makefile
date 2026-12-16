@@ -1,7 +1,7 @@
 .PHONY: up down restart logs build setup test test-backend typecheck-frontend clean help
 
 help:
-	@echo "VoIP SIP Analyzer — available commands:"
+	@echo "Magicalsip — available commands:"
 	@echo ""
 	@echo "  make setup    - First-time setup (checks Docker, builds, starts everything)"
 	@echo "  make up       - Start the stack (docker compose up -d)"

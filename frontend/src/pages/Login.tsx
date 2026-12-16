@@ -32,7 +32,7 @@ export default function Login({ onLoggedIn, notice }: Props) {
   return (
     <div className="login-wrap">
       <form className="login-card" onSubmit={submit}>
-        <div className="login-brand">📡 SIP Analyzer</div>
+        <div className="login-brand">📡 Magicalsip</div>
         {notice && <div className="login-notice">{notice}</div>}
         <label>
           Username
