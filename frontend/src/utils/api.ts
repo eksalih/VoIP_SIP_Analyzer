@@ -1,4 +1,4 @@
-import type { Call, Analytics, UploadResult, BatchUploadResult, CaptureFile, AuthUser, AdminUser, AuditEntry, CaptureStatus, Overview, AlertItem } from "../types";
+import type { Call, Analytics, UploadResult, BatchUploadResult, CaptureFile, AuthUser, AdminUser, AuditEntry, CaptureStatus, Overview, AlertItem, NotificationStatus, NotificationTestResult } from "../types";
 import { AUTH_EXPIRED_EVENT, getToken, setToken } from "./auth";
 
 const BASE = import.meta.env.VITE_API_URL || "http://localhost:8000";
@@ -41,6 +41,10 @@ export const api = {
   getAlertCount: () => apiFetch<{ open: number }>("/alerts/count"),
 
   acknowledgeAlert: (id: number) => apiFetch<AlertItem>(`/alerts/${id}/acknowledge`, { method: "POST" }),
+
+  getNotificationStatus: () => apiFetch<NotificationStatus>("/notifications/status"),
+
+  sendTestNotification: () => apiFetch<NotificationTestResult>("/notifications/test", { method: "POST" }),
 
   getOverview: (hours: number) => apiFetch<Overview>(`/overview?hours=${hours}`),
 

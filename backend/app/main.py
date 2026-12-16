@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 from app.db.database import init_db, AsyncSessionLocal
 from app.services.alerts import alerts_enabled, alerts_loop
 from app.services.retention import retention_loop
-from app.api import calls, analytics, upload, health, replay, capture_files, export, auth, users, capture, overview, alerts
+from app.api import calls, analytics, upload, health, replay, capture_files, export, auth, users, capture, overview, alerts, notifications
 
 
 @asynccontextmanager
@@ -53,6 +53,7 @@ app.include_router(capture.router, prefix="/capture", tags=["Capture"],
 app.include_router(health.router, prefix="/health", tags=["Health"])
 app.include_router(upload.router, prefix="/upload-pcap", tags=["Upload"],
                    dependencies=[Depends(auth.require("analysis.use"))])
+app.include_router(notifications.router, prefix="/notifications", tags=["Notifications"])
 app.include_router(alerts.router, prefix="/alerts", tags=["Alerts"])
 app.include_router(overview.router, prefix="/overview", tags=["Overview"])
 app.include_router(calls.router, prefix="/calls", tags=["Calls"])

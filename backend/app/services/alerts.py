@@ -29,6 +29,7 @@ from sqlalchemy.orm import selectinload
 from app.capture.status import read_status
 from app.models.alert import Alert
 from app.models.call import Call, CallStatus
+from app.services.notifications import deliver_pending
 from app.services.quality import call_mos
 
 logger = logging.getLogger(__name__)
@@ -118,6 +119,7 @@ async def alerts_loop(session_factory: async_sessionmaker, interval_seconds: flo
         try:
             await evaluate_calls(session_factory)
             await evaluate_capture(session_factory)
+            await deliver_pending(session_factory)
         except asyncio.CancelledError:
             raise
         except Exception:

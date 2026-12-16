@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import Column, DateTime, Float, Integer, String
+from sqlalchemy import Column, DateTime, Float, Integer, String, text
 
 from app.db.database import Base
 
@@ -25,3 +25,10 @@ class Alert(Base):
     acknowledged_at = Column(DateTime, nullable=True)
     acknowledged_by = Column(String, nullable=True)
     resolved_at = Column(DateTime, nullable=True)            # set when the problem clears (capture back up)
+
+    # Notification delivery state (webhook / email), retried until it succeeds or gives up
+    notified_channels = Column(String, nullable=True)          # e.g. "webhook,email" already delivered
+    notified_at = Column(DateTime, nullable=True)              # all configured channels delivered
+    notify_attempts = Column(Integer, nullable=False, default=0, server_default=text("0"))
+    notify_error = Column(String, nullable=True)               # last failure, never contains URLs or secrets
+    resolved_notified_at = Column(DateTime, nullable=True)     # "recovered" message sent

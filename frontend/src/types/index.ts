@@ -192,3 +192,11 @@ export interface AlertItem {
   acknowledged_by: string | null;
   resolved_at: string | null;
 }
+
+export interface NotificationStatus {
+  channels: string[];
+  webhook_format: string | null;
+  email_recipients: number;
+  min_severity: string;
+}
+export interface NotificationTestResult { channels: Record<string, "ok" | "failed">; errors: string[]; }
