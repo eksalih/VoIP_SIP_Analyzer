@@ -9,19 +9,21 @@ interface Props {
   currentPage: Page;
   onNavigate: (p: Page) => void;
   allowedPages: Page[];
+  badges?: Partial<Record<Page, number>>;
 }
 
 const NAV_ITEMS: { id: Page; label: string; icon: string }[] = [
   { id: "overview",  label: "Overview",    icon: "🏠" },
   { id: "dashboard", label: "Call Log",    icon: "📋" },
   { id: "live",      label: "Live Calls",  icon: "🔴" },
+  { id: "alerts",    label: "Alerts",      icon: "🔔" },
   { id: "analytics", label: "Analytics",  icon: "📊" },
   { id: "replay",    label: "Replay Test", icon: "🔁" },
   { id: "users",     label: "Users",       icon: "👥" },
   { id: "audit",     label: "Audit Log",   icon: "🛡" },
 ];
 
-export default function Sidebar({ currentPage, onNavigate, allowedPages }: Props) {
+export default function Sidebar({ currentPage, onNavigate, allowedPages, badges = {} }: Props) {
   const { user, logout } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
   // Show the version the backend actually reports, so the badge can never drift
@@ -46,6 +48,7 @@ export default function Sidebar({ currentPage, onNavigate, allowedPages }: Props
           >
             <span className="nav-icon">{item.icon}</span>
             <span>{item.label}</span>
+            {!!badges[item.id] && <span className="nav-badge">{badges[item.id]}</span>}
           </button>
         ))}
       </nav>

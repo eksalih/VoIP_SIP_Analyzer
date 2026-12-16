@@ -178,3 +178,17 @@ export interface Overview {
   most_missed_extensions: { extension: string; missed: number }[];
   recordings: { count: number; bytes?: number };
 }
+
+export interface AlertItem {
+  id: number;
+  created_at: string;
+  kind: "poor_quality" | "one_way_audio" | "capture_down";
+  severity: "warning" | "critical";
+  title: string;
+  detail: string | null;
+  call_id: number | null;
+  mos: number | null;
+  acknowledged_at: string | null;
+  acknowledged_by: string | null;
+  resolved_at: string | null;
+}

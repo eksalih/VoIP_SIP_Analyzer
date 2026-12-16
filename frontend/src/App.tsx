@@ -8,6 +8,7 @@ import Login from "./pages/Login";
 import LiveCalls from "./pages/LiveCalls";
 import Users from "./pages/Users";
 import Audit from "./pages/Audit";
+import Alerts from "./pages/Alerts";
 import Sidebar from "./components/shared/Sidebar";
 import { api } from "./utils/api";
 import { AUTH_EXPIRED_EVENT, can, getToken, setToken } from "./utils/auth";
@@ -15,7 +16,7 @@ import { AuthContext } from "./utils/AuthContext";
 import type { AuthUser } from "./types";
 import "./App.css";
 
-export type Page = "overview" | "dashboard" | "live" | "analytics" | "replay" | "users" | "audit";
+export type Page = "overview" | "alerts" | "dashboard" | "live" | "analytics" | "replay" | "users" | "audit";
 
 export default function App() {
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -23,6 +24,7 @@ export default function App() {
   const [notice, setNotice] = useState<string | undefined>();
   const [page, setPage] = useState<Page>("overview");
   const [selectedCallId, setSelectedCallId] = useState<number | null>(null);
+  const [alertCount, setAlertCount] = useState(0);
 
   const logout = useCallback(() => {
     setToken(null);
@@ -44,6 +46,17 @@ export default function App() {
     return () => window.removeEventListener(AUTH_EXPIRED_EVENT, onExpired);
   }, [logout]);
 
+  // Open-alert badge for the people who can see alerts
+  const canSeeAlerts = !!user && can(user, "calls.view_all");
+  const refreshAlertCount = useCallback(() => {
+    if (canSeeAlerts) api.getAlertCount().then((r) => setAlertCount(r.open)).catch(() => {});
+  }, [canSeeAlerts]);
+  useEffect(() => {
+    refreshAlertCount();
+    const t = setInterval(() => { if (!document.hidden) refreshAlertCount(); }, 30000);
+    return () => clearInterval(t);
+  }, [refreshAlertCount]);
+
   if (checking) return null;
   if (!user) {
     return <Login notice={notice} onLoggedIn={(u) => { setNotice(undefined); setUser(u); }} />;
@@ -51,7 +64,7 @@ export default function App() {
 
   // Pages a role may not use are never offered; fall back to the call log.
   const allowed: Page[] = ["overview", "dashboard", "live"];
-  if (can(user, "calls.view_all")) allowed.push("analytics");
+  if (can(user, "calls.view_all")) allowed.push("alerts", "analytics");
   if (can(user, "analysis.use")) allowed.push("replay");
   if (can(user, "users.manage")) allowed.push("users");
   if (can(user, "audit.view")) allowed.push("audit");
@@ -63,6 +76,7 @@ export default function App() {
         <Sidebar
           currentPage={current}
           allowedPages={allowed}
+          badges={{ alerts: alertCount }}
           onNavigate={(p) => { setPage(p); setSelectedCallId(null); }}
         />
         <main className="app-main">
@@ -74,6 +88,12 @@ export default function App() {
           {current === "live" && selectedCallId === null && <LiveCalls onSelectCall={setSelectedCallId} />}
           {current === "live" && selectedCallId !== null && (
             <CallDetail callId={selectedCallId} onBack={() => setSelectedCallId(null)} />
+          )}
+          {current === "alerts" && (
+            <Alerts
+              onChanged={refreshAlertCount}
+              onSelectCall={(id) => { setSelectedCallId(id); setPage("dashboard"); }}
+            />
           )}
           {current === "analytics" && <Analytics />}
           {current === "replay" && <ReplayTest />}

@@ -1,0 +1,74 @@
+"""Alerts list and acknowledgement (beta). Admin and supervisor only."""
+from datetime import datetime, timezone
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from pydantic import BaseModel
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.api.auth import require
+from app.db.database import get_db
+from app.models.alert import Alert
+from app.models.user import User
+from app.services import audit
+
+router = APIRouter()
+
+
+class AlertOut(BaseModel):
+    id: int
+    created_at: datetime
+    kind: str
+    severity: str
+    title: str
+    detail: Optional[str] = None
+    call_id: Optional[int] = None
+    mos: Optional[float] = None
+    acknowledged_at: Optional[datetime] = None
+    acknowledged_by: Optional[str] = None
+    resolved_at: Optional[datetime] = None
+
+    model_config = {"from_attributes": True}
+
+
+@router.get("", response_model=list[AlertOut])
+async def list_alerts(
+    status: str = Query("open", pattern="^(open|all)$"),
+    limit: int = Query(100, ge=1, le=500),
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require("calls.view_all")),
+):
+    """'open' = not yet acknowledged and not resolved."""
+    q = select(Alert).order_by(Alert.created_at.desc()).limit(limit)
+    if status == "open":
+        q = q.where(Alert.acknowledged_at.is_(None), Alert.resolved_at.is_(None))
+    return (await db.execute(q)).scalars().all()
+
+
+@router.get("/count")
+async def open_count(db: AsyncSession = Depends(get_db), user: User = Depends(require("calls.view_all"))):
+    n = (await db.execute(
+        select(func.count()).select_from(Alert)
+        .where(Alert.acknowledged_at.is_(None), Alert.resolved_at.is_(None))
+    )).scalar_one()
+    return {"open": n}
+
+
+@router.post("/{alert_id}/acknowledge", response_model=AlertOut)
+async def acknowledge(
+    alert_id: int, request: Request,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require("calls.view_all")),
+):
+    alert = await db.get(Alert, alert_id)
+    if not alert:
+        raise HTTPException(status_code=404, detail="Alert not found")
+    if alert.acknowledged_at is None:
+        alert.acknowledged_at = datetime.now(timezone.utc).replace(tzinfo=None)
+        alert.acknowledged_by = user.username
+        await db.commit()
+        await audit.record(db, user, "alert.acknowledge", call_id=alert.call_id, request=request,
+                           detail=f"alert {alert.id}: {alert.title}")
+        await db.refresh(alert)
+    return alert

@@ -1155,3 +1155,23 @@ body {
 .ov-rank li:last-child { border-bottom: 0; }
 .ov-rank b { font-variant-numeric: tabular-nums; }
 @media (max-width: 800px) { .ov-lists { grid-template-columns: 1fr; } }
+
+/* ── Alerts ──────────────────────────────────────────────── */
+.nav-badge { margin-left: auto; background: var(--red); color: #fff; border-radius: 10px; font-size: 11px; font-weight: 700; padding: 1px 7px; }
+.alert-list { display: flex; flex-direction: column; gap: 10px; }
+.alert-card {
+  display: flex; align-items: flex-start; gap: 14px; background: var(--surface);
+  border: 1px solid var(--border); border-left: 4px solid var(--orange);
+  border-radius: var(--radius); padding: 14px 16px;
+}
+.alert-card.critical { border-left-color: var(--red); }
+.alert-card.done { opacity: 0.55; }
+.alert-body { flex: 1; min-width: 0; }
+.alert-title { font-weight: 600; font-size: 14px; }
+.alert-detail { color: var(--text-muted); font-size: 13px; margin-top: 2px; }
+.alert-meta { color: var(--text-muted); font-size: 11px; margin-top: 6px; }
+.alert-actions { display: flex; gap: 8px; flex-shrink: 0; }
+.alert-actions button {
+  background: var(--surface2); color: var(--text); border: 1px solid var(--border);
+  border-radius: 6px; padding: 5px 10px; font-size: 12px; cursor: pointer;
+}

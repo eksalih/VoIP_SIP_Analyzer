@@ -146,6 +146,8 @@ Everything works with the defaults. Set options in the `.env` file in the projec
 | `LIVE_RECORDING_ENABLED` | `true` | Record live calls |
 | `RECORDINGS_RETENTION_DAYS` | `180` | Delete recordings older than this (0 keeps them forever) |
 | `RECORDINGS_MAX_GB` | `0` | Keep recordings under this size, oldest deleted first (0 means no limit) |
+| `ALERTS_ENABLED` | `true` | Raise alerts for poor call quality, one-way audio and a stopped capture service |
+| `ALERT_MOS_WARN` / `ALERT_MOS_CRIT` | `3.6` / `3.1` | Estimated call quality (MOS) below these raises a warning / critical alert |
 | `SAVE_CALL_AUDIO` | `false` | Also rebuild audio from uploaded PCAP files |
 | `DATABASE_URL` | SQLite | Use PostgreSQL instead, for example `postgresql+asyncpg://USER:PASSWORD@HOST:5432/DBNAME` |
 

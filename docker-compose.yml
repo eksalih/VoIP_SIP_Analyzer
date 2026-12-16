@@ -35,6 +35,9 @@ services:
       - RECORDINGS_RETENTION_DAYS=${RECORDINGS_RETENTION_DAYS:-180}
       # Optional size cap in GB; the oldest recordings are deleted first. 0 = no cap.
       - RECORDINGS_MAX_GB=${RECORDINGS_MAX_GB:-0}
+      - ALERTS_ENABLED=${ALERTS_ENABLED:-true}
+      - ALERT_MOS_WARN=${ALERT_MOS_WARN:-3.6}
+      - ALERT_MOS_CRIT=${ALERT_MOS_CRIT:-3.1}
     volumes:
       - ./data:/app/data
     restart: unless-stopped
