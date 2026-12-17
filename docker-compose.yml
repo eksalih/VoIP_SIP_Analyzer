@@ -27,7 +27,7 @@ services:
       # Off by default; recording calls may carry legal obligations in your jurisdiction.
       - SAVE_CALL_AUDIO=${SAVE_CALL_AUDIO:-false}
       # v2.3.0 login. The first admin is created on first start; without ADMIN_PASSWORD a random
-      # password is generated and printed once in the backend log (docker compose logs backend).
+      # password is generated and saved in data/initial_admin_password.txt (never printed in the log).
       - ADMIN_USERNAME=${ADMIN_USERNAME:-admin}
       - ADMIN_PASSWORD=${ADMIN_PASSWORD:-}
       - AUTH_SECRET=${AUTH_SECRET:-}

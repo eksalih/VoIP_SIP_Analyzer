@@ -68,14 +68,29 @@ def _unb64(text: str) -> bytes:
     return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
 
 
-def create_token(user_id: int, ttl: int = TOKEN_TTL_SECONDS, now: Optional[float] = None) -> str:
-    payload = _b64(json.dumps({"sub": user_id, "exp": int((now or time.time()) + ttl)}).encode())
+def password_fingerprint(password_hash: str) -> str:
+    """Short, non-reversible tag of the current password; changes whenever the password does."""
+    return hashlib.sha256(password_hash.encode()).hexdigest()[:16]
+
+
+def create_token(user_id: int, ttl: int = TOKEN_TTL_SECONDS, now: Optional[float] = None,
+                 pwv: Optional[str] = None) -> str:
+    claims = {"sub": user_id, "exp": int((now or time.time()) + ttl)}
+    if pwv:
+        claims["pwv"] = pwv            # lets a password change end every older sign-in
+    payload = _b64(json.dumps(claims).encode())
     sig = _b64(hmac.new(_secret(), payload.encode(), hashlib.sha256).digest())
     return f"{payload}.{sig}"
 
 
 def decode_token(token: str, now: Optional[float] = None) -> Optional[int]:
     """Return the user id for a valid, unexpired token, else None."""
+    claims = decode_claims(token, now)
+    return claims["sub"] if claims else None
+
+
+def decode_claims(token: str, now: Optional[float] = None) -> Optional[dict]:
+    """Return {"sub": user id, "pwv": fingerprint or None} for a valid, unexpired token, else None."""
     try:
         payload, sig = token.split(".")
         expected = _b64(hmac.new(_secret(), payload.encode(), hashlib.sha256).digest())
@@ -84,6 +99,6 @@ def decode_token(token: str, now: Optional[float] = None) -> Optional[int]:
         data = json.loads(_unb64(payload))
         if data["exp"] < (now or time.time()):
             return None
-        return int(data["sub"])
+        return {"sub": int(data["sub"]), "pwv": data.get("pwv")}
     except (ValueError, KeyError, TypeError):
         return None

@@ -177,11 +177,11 @@ async def process_pcap_batch(
                 file_size_bytes=file_size_bytes,
             )
         except Exception as e:
-            logger.error(f"Failed to process {filename}: {e}")
+            logger.exception("Failed to process %s", filename)
             result = {
                 "status": "error",
                 "file": filename,
-                "message": str(e),
+                "message": "This file could not be processed. See the server log for details.",
                 "calls_processed": 0,
             }
 

@@ -2,6 +2,7 @@
 import logging
 import os
 import secrets
+import time
 from datetime import datetime
 from typing import Optional
 
@@ -14,7 +15,9 @@ from app.db.database import get_db
 from app.models.user import User
 from app.services import audit
 from app.services.permissions import ROLE_PERMISSIONS, has_permission
-from app.services.security import create_token, decode_token, hash_password, verify_password
+from app.services.security import (
+    create_token, decode_claims, hash_password, password_fingerprint, verify_password,
+)
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -44,9 +47,11 @@ async def get_current_user(
     authorization: Optional[str] = Header(None), db: AsyncSession = Depends(get_db)
 ) -> User:
     token = authorization[7:] if authorization and authorization.lower().startswith("bearer ") else None
-    user_id = decode_token(token) if token else None
-    user = await db.get(User, user_id) if user_id else None
-    if user is None or not user.is_active:
+    claims = decode_claims(token) if token else None
+    user = await db.get(User, claims["sub"]) if claims else None
+    # A token issued before the last password change is no longer valid
+    stale = bool(claims and claims.get("pwv") and user and claims["pwv"] != password_fingerprint(user.password_hash))
+    if user is None or not user.is_active or stale:
         raise HTTPException(status_code=401, detail="Not authenticated",
                             headers={"WWW-Authenticate": "Bearer"})
     return user
@@ -61,16 +66,57 @@ def require(*permissions: str):
     return dependency
 
 
+# ── sign-in throttle: too many failures for one address+username pause further attempts ──
+MAX_FAILED_LOGINS = 10
+LOGIN_WINDOW_SECONDS = 300
+_failed_logins: dict[str, list[float]] = {}
+_dummy_hash: Optional[str] = None
+
+
+def _throttle_key(request: Request, username: str) -> str:
+    ip = request.client.host if request.client else "?"
+    return f"{ip}|{username.lower()[:64]}"
+
+
+def _recent_failures(key: str) -> list[float]:
+    cutoff = time.monotonic() - LOGIN_WINDOW_SECONDS
+    recent = [t for t in _failed_logins.get(key, []) if t > cutoff]
+    if recent:
+        _failed_logins[key] = recent
+    else:
+        _failed_logins.pop(key, None)
+    return recent
+
+
+def _verify_with_constant_work(user: Optional[User], password: str) -> bool:
+    """Always spend one password-hash of effort so an unknown username takes as long as a wrong password."""
+    global _dummy_hash
+    if user is None or not user.is_active:
+        if _dummy_hash is None:
+            _dummy_hash = hash_password(secrets.token_hex(8))
+        verify_password(password, _dummy_hash)
+        return False
+    return verify_password(password, user.password_hash)
+
+
 @router.post("/login")
 async def login(body: LoginRequest, request: Request, db: AsyncSession = Depends(get_db)):
-    user = (await db.execute(select(User).where(User.username == body.username.strip()))).scalar_one_or_none()
+    username = body.username.strip()
+    key = _throttle_key(request, username)
+    if len(_recent_failures(key)) >= MAX_FAILED_LOGINS:
+        raise HTTPException(status_code=429, detail="Too many failed sign-in attempts. Please wait a few minutes and try again.")
+    user = (await db.execute(select(User).where(User.username == username))).scalar_one_or_none()
     # Same error for unknown user and wrong password
-    if user is None or not user.is_active or not verify_password(body.password, user.password_hash):
-        await audit.record(db, user, "login_failed", request=request, username=body.username.strip()[:64])
+    if not _verify_with_constant_work(user, body.password):
+        if len(_failed_logins) > 5000:      # bound memory under a spray of random usernames
+            _failed_logins.clear()
+        _failed_logins.setdefault(key, []).append(time.monotonic())
+        await audit.record(db, user, "login_failed", request=request, username=username[:64])
         raise HTTPException(status_code=401, detail="Invalid username or password")
+    _failed_logins.pop(key, None)
     user.last_login = datetime.utcnow()
     await audit.record(db, user, "login", request=request)
-    return {"token": create_token(user.id), "user": UserOut.of(user)}
+    return {"token": create_token(user.id, pwv=password_fingerprint(user.password_hash)), "user": UserOut.of(user)}
 
 
 class PasswordChange(BaseModel):
@@ -85,7 +131,8 @@ async def change_password(body: PasswordChange, request: Request, user: User = D
         raise HTTPException(status_code=400, detail="Current password is incorrect")
     user.password_hash = hash_password(body.new_password)
     await audit.record(db, user, "password.change", request=request)
-    return {"status": "ok"}
+    # Every older sign-in just ended; hand this one back a fresh token so they stay signed in
+    return {"status": "ok", "token": create_token(user.id, pwv=password_fingerprint(user.password_hash))}
 
 
 @router.get("/me", response_model=UserOut)
@@ -93,10 +140,25 @@ async def me(user: User = Depends(get_current_user)):
     return UserOut.of(user)
 
 
+def _write_initial_password(username: str, password: str) -> Optional[str]:
+    """Save the generated first-admin password in an owner-only file (never in the log)."""
+    path = os.path.join(os.getenv("DATA_DIR", "./data"), "initial_admin_password.txt")
+    try:
+        os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as f:
+            f.write(f"username: {username}\npassword: {password}\n")
+        return path
+    except OSError:
+        logger.exception("Could not save the generated admin password")
+        return None
+
+
 async def bootstrap_admin(session_factory: async_sessionmaker) -> Optional[str]:
     """
     On a fresh install (no users) create the first admin from ADMIN_USERNAME /
-    ADMIN_PASSWORD. Without ADMIN_PASSWORD a random one is generated and logged once.
+    ADMIN_PASSWORD. Without ADMIN_PASSWORD a random one is generated and written to
+    DATA_DIR/initial_admin_password.txt (owner-only); the log names the file but never the password.
     Returns the generated password if one was created, else None.
     """
     async with session_factory() as db:
@@ -111,8 +173,10 @@ async def bootstrap_admin(session_factory: async_sessionmaker) -> Optional[str]:
                     password_hash=hash_password(password), role="admin"))
         await db.commit()
     if generated:
-        logger.warning(f"Created first admin '{username}' with generated password: {generated} "
-                       "(set ADMIN_PASSWORD to choose your own; change it after first login)")
+        path = _write_initial_password(username, generated)
+        where = f"saved in {path}" if path else "could not be saved (set ADMIN_PASSWORD and recreate the data folder)"
+        logger.warning(f"Created first admin '{username}' with a generated password, {where}. "
+                       "Sign in, change it, then delete that file.")
     else:
         logger.info(f"Created first admin '{username}'")
     return generated

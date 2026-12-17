@@ -77,13 +77,13 @@ ADMIN_USERNAME=admin
 ADMIN_PASSWORD=choose-a-long-password
 ```
 
-If you leave `ADMIN_PASSWORD` empty, a random password is generated and printed once:
+If you leave `ADMIN_PASSWORD` empty, a random password is generated and saved in `data/initial_admin_password.txt` (readable only by the owner, never printed in the log):
 
 ```bash
-docker compose logs backend | grep "generated password"
+cat data/initial_admin_password.txt
 ```
 
-Create other accounts on the **Users** page. Change your own password from the sidebar.
+Change it after you sign in and delete that file. Create other accounts on the **Users** page. Change your own password from the sidebar.
 Serve the web UI over HTTPS (for example behind a reverse proxy) if anyone logs in over an
 untrusted network.
 

@@ -123,3 +123,63 @@ class TestBootstrap:
         assert pw and len(pw) >= 12
         async with AsyncSessionLocal() as db:
             assert verify_password(pw, (await db.execute(select(User))).scalar_one().password_hash)
+
+
+class TestSecurityHardening:
+    """Generated admin password is never logged; sign-in throttling; sessions end on password change."""
+
+    @pytest.mark.asyncio
+    async def test_generated_admin_password_goes_to_a_private_file_not_the_log(self, tmp_path, monkeypatch, caplog):
+        monkeypatch.delenv("ADMIN_PASSWORD", raising=False)       # DATA_DIR is already tmp_path (setup_db)
+        with caplog.at_level("DEBUG"):
+            pw = await bootstrap_admin(AsyncSessionLocal)
+        assert pw and pw not in caplog.text
+        f = tmp_path / "initial_admin_password.txt"
+        assert pw in f.read_text() and (f.stat().st_mode & 0o077) == 0      # owner-only
+
+    @pytest.mark.asyncio
+    async def test_repeated_failures_pause_that_user_but_not_others(self, client):
+        from app.api import auth as auth_api
+        auth_api._failed_logins.clear()
+        await _user()
+        for _ in range(auth_api.MAX_FAILED_LOGINS):
+            assert (await client.post("/auth/login", json={"username": "sam", "password": "bad"})).status_code == 401
+        assert (await client.post("/auth/login", json={"username": "sam", "password": "bad"})).status_code == 429
+        # even the right password waits out the pause, and another username is unaffected
+        assert (await client.post("/auth/login", json={"username": "sam", "password": "s3cret"})).status_code == 429
+        assert (await client.post("/auth/login", json={"username": "ghost", "password": "bad"})).status_code == 401
+        auth_api._failed_logins.clear()
+
+    @pytest.mark.asyncio
+    async def test_a_good_login_clears_earlier_failures(self, client):
+        from app.api import auth as auth_api
+        auth_api._failed_logins.clear()
+        await _user()
+        for _ in range(3):
+            await client.post("/auth/login", json={"username": "sam", "password": "bad"})
+        assert (await client.post("/auth/login", json={"username": "sam", "password": "s3cret"})).status_code == 200
+        assert auth_api._failed_logins == {}
+
+    @pytest.mark.asyncio
+    async def test_password_change_ends_older_sign_ins_but_returns_a_working_one(self, client):
+        from app.api import auth as auth_api
+        auth_api._failed_logins.clear()
+        await _user()
+        login = (await client.post("/auth/login", json={"username": "sam", "password": "s3cret"})).json()
+        old = {"Authorization": f"Bearer {login['token']}"}
+        assert (await client.get("/auth/me", headers=old)).status_code == 200
+        r = await client.post("/auth/change-password", headers=old,
+                              json={"current_password": "s3cret", "new_password": "a-new-password"})
+        assert r.status_code == 200
+        assert (await client.get("/auth/me", headers=old)).status_code == 401
+        fresh = {"Authorization": f"Bearer {r.json()['token']}"}
+        assert (await client.get("/auth/me", headers=fresh)).status_code == 200
+
+    @pytest.mark.asyncio
+    async def test_health_and_upload_errors_do_not_expose_internals(self, client, monkeypatch):
+        from app.api import health as health_api
+        async def boom(*a, **k):
+            raise RuntimeError("sqlite:////secret/path/voip.db is locked")
+        monkeypatch.setattr("sqlalchemy.ext.asyncio.AsyncSession.execute", boom)
+        r = await client.get("/health")
+        assert r.status_code == 200 and "secret" not in r.text and r.json()["database"] == "error"

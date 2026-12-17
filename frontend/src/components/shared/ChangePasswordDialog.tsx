@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { api } from "../../utils/api";
+import { setToken } from "../../utils/auth";
 
 export default function ChangePasswordDialog({ onClose }: { onClose: () => void }) {
   const [current, setCurrent] = useState("");
@@ -17,7 +18,8 @@ export default function ChangePasswordDialog({ onClose }: { onClose: () => void 
     setBusy(true);
     setError(null);
     try {
-      await api.changePassword(current, next);
+      const r = await api.changePassword(current, next);
+      if (r.token) setToken(r.token);   // the old sign-in just ended; keep this one going
       setDone(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not change password");

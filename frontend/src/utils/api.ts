@@ -121,7 +121,7 @@ export const api = {
   me: () => apiFetch<AuthUser>("/auth/me"),
 
   changePassword: (current_password: string, new_password: string) =>
-    apiFetch<{ status: string }>("/auth/change-password", {
+    apiFetch<{ status: string; token?: string }>("/auth/change-password", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ current_password, new_password }),

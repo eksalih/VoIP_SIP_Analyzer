@@ -39,8 +39,8 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=[o.strip() for o in os.getenv("CORS_ORIGINS", "*").split(",") if o.strip()],
+    allow_credentials=False,     # sign-in uses an Authorization header, not cookies
     allow_methods=["*"],
     allow_headers=["*"],
 )

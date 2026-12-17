@@ -82,13 +82,13 @@ ADMIN_USERNAME=admin
 ADMIN_PASSWORD=choose-a-long-password
 ```
 
-If you leave the password empty, a random one is generated and printed once in the log:
+If you leave the password empty, a random one is generated and saved in `data/initial_admin_password.txt` (readable only by the owner). It is never printed in the log:
 
 ```bash
-docker compose logs backend | grep "generated password"
+cat data/initial_admin_password.txt
 ```
 
-Sign in, then add other people on the **Users** page.
+Sign in, change the password, then delete that file. Add other people on the **Users** page.
 
 ### Analyze a capture
 

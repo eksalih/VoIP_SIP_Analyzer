@@ -1,3 +1,4 @@
+import logging
 import os
 import tempfile
 from fastapi import APIRouter, UploadFile, File, Form, Depends
@@ -8,6 +9,8 @@ from app.db.database import get_db
 from app.services.pcap_service import process_pcap, process_pcap_batch
 from app.schemas.schemas import UploadResponseSchema, BatchUploadResponseSchema
 from sqlalchemy.ext.asyncio import AsyncSession
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -52,8 +55,9 @@ async def upload_pcap(
             file_size_bytes=len(content),
         )
         return result
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    except Exception:
+        logger.exception("Failed to process uploaded capture %s", filename)
+        raise HTTPException(status_code=500, detail="The capture file could not be processed. See the server log for details.")
     finally:
         try:
             os.unlink(tmp_path)
