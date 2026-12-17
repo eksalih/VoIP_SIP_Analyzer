@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../utils/api";
 import { formatDateTime } from "../utils/format";
 import { useAuth } from "../utils/AuthContext";
@@ -22,8 +22,13 @@ function NotificationPanel() {
     setResult(null);
     try {
       const r = await api.sendTestNotification();
-      const parts = Object.entries(r.channels).map(([c, v]) => `${c}: ${v === "ok" ? "delivered" : "failed"}`);
-      setResult(parts.join(" · ") || "No notification channel is set up.");
+      if (!r.configured) {
+        setResult("Nothing was sent: no notification channel is set up.");
+        return;
+      }
+      const parts = Object.entries(r.channels).map(([c, v]) =>
+        v === "ok" ? `${c}: delivered${r.errors[c] ? ` (${r.errors[c]})` : ""}` : `${c}: failed${r.errors[c] ? ` (${r.errors[c]})` : ""}`);
+      setResult(parts.join(" · "));
     } catch (e) {
       setResult(e instanceof Error ? e.message : "Could not send the test");
     } finally {
@@ -59,21 +64,27 @@ export default function Alerts({ onSelectCall, onChanged }: Props) {
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const latest = useRef(0);   // only the newest request may update the list
+
   const load = useCallback(async () => {
+    const mine = ++latest.current;
     try {
-      setItems(await api.getAlerts(showAll ? "all" : "open"));
+      const list = await api.getAlerts(showAll ? "all" : "open");
+      if (mine !== latest.current) return;      // Open/All was switched while this was loading
+      setItems(list);
       setError(null);
     } catch (e) {
+      if (mine !== latest.current) return;
       setError(e instanceof Error ? e.message : "Could not load alerts");
     } finally {
-      setLoaded(true);
+      if (mine === latest.current) setLoaded(true);
     }
   }, [showAll]);
 
   useEffect(() => {
     load();
     const t = setInterval(() => { if (!document.hidden) load(); }, 15000);
-    return () => clearInterval(t);
+    return () => { clearInterval(t); latest.current++; };
   }, [load]);
 
   async function acknowledge(id: number) {
@@ -120,6 +131,12 @@ export default function Alerts({ onSelectCall, onChanged }: Props) {
                     {a.resolved_at && " · resolved"}
                     {a.acknowledged_by && ` · acknowledged by ${a.acknowledged_by}`}
                   </div>
+                  {a.notify_error && !a.notified_at && (
+                    <div className="alert-meta">Notification not delivered: {a.notify_error}</div>
+                  )}
+                  {a.notify_error && a.notified_at && (
+                    <div className="alert-meta">Notification note: {a.notify_error}</div>
+                  )}
                 </div>
                 <div className="alert-actions">
                   {a.call_id !== null && <button onClick={() => onSelectCall(a.call_id!)}>View call</button>}

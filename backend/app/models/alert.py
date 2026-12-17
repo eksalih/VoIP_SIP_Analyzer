@@ -32,3 +32,6 @@ class Alert(Base):
     notify_attempts = Column(Integer, nullable=False, default=0, server_default=text("0"))
     notify_error = Column(String, nullable=True)               # last failure, never contains URLs or secrets
     resolved_notified_at = Column(DateTime, nullable=True)     # "recovered" message sent
+    notify_last_attempt = Column(DateTime, nullable=True)      # drives the retry back-off
+    resolved_notified_channels = Column(String, nullable=True)
+    resolved_attempts = Column(Integer, nullable=False, default=0, server_default=text("0"))

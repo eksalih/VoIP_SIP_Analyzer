@@ -10,12 +10,15 @@ logger = logging.getLogger(__name__)
 
 
 async def record(db: AsyncSession, user, action: str, call_id: Optional[int] = None,
-                 request=None, detail: Optional[str] = None, username: Optional[str] = None) -> None:
-    """Write one audit row and commit it immediately so it survives later failures."""
+                 request=None, detail: Optional[str] = None, username: Optional[str] = None,
+                 commit: bool = True) -> None:
+    """Write one audit row and (by default) commit it immediately so it survives later failures.
+    Pass commit=False to make it part of the caller's own transaction."""
     ip = request.client.host if request is not None and request.client else None
     db.add(AuditLog(
         user_id=getattr(user, "id", None),
         username=getattr(user, "username", None) or username,
         action=action, call_id=call_id, ip=ip, detail=detail,
     ))
-    await db.commit()
+    if commit:
+        await db.commit()

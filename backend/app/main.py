@@ -5,7 +5,7 @@ import os
 from contextlib import asynccontextmanager
 
 from app.db.database import init_db, AsyncSessionLocal
-from app.services.alerts import alerts_enabled, alerts_loop
+from app.services.alerts import alerts_enabled, alerts_interval, alerts_loop
 from app.services.retention import retention_loop
 from app.api import calls, analytics, upload, health, replay, capture_files, export, auth, users, capture, overview, alerts, notifications
 
@@ -20,14 +20,16 @@ async def lifespan(app: FastAPI):
     alert_task = None
     if alerts_enabled():
         alert_task = asyncio.create_task(
-            alerts_loop(AsyncSessionLocal, float(os.getenv("ALERT_INTERVAL_SECONDS", 60)))
+            alerts_loop(AsyncSessionLocal, alerts_interval())
         )
     try:
         yield
     finally:
-        task.cancel()
-        if alert_task:
-            alert_task.cancel()
+        for t in (task, alert_task):
+            if t:
+                t.cancel()
+        # wait for them to stop so a send or write is not cut off mid-way
+        await asyncio.gather(*(t for t in (task, alert_task) if t), return_exceptions=True)
 
 
 app = FastAPI(

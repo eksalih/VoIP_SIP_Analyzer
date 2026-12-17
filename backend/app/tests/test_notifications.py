@@ -47,6 +47,7 @@ class Sink:
     def __init__(self, monkeypatch):
         self.webhooks, self.emails = [], []
         self.fail_webhook = self.fail_email = False
+        self.refused = 0
 
         async def post(payload):
             if self.fail_webhook:
@@ -57,9 +58,16 @@ class Sink:
             if self.fail_email:
                 raise OSError("smtp down")
             self.emails.append((subject, body))
+            return self.refused
 
         monkeypatch.setattr(n, "_post_webhook", post)
         monkeypatch.setattr(n, "_send_email", email)
+
+
+@pytest.fixture
+def no_wait(monkeypatch):
+    """Skip the pause between retries so a test can retry straight away."""
+    monkeypatch.setattr(n, "retry_delay_seconds", lambda attempts: 0)
 
 
 @pytest.fixture
@@ -123,6 +131,7 @@ class TestDelivery:
         assert len(sink.webhooks) == 1 and a.notified_at and a.notified_channels == "webhook"
 
     @pytest.mark.asyncio
+    @pytest.mark.usefixtures("no_wait")
     async def test_failure_is_retried_and_never_leaks_the_url(self, sink):
         aid = await _alert()
         sink.fail_webhook = True
@@ -135,6 +144,7 @@ class TestDelivery:
         assert (await _get(aid)).notified_at is not None and len(sink.webhooks) == 1
 
     @pytest.mark.asyncio
+    @pytest.mark.usefixtures("no_wait")
     async def test_retry_only_resends_the_channel_that_failed(self, sink, monkeypatch):
         monkeypatch.setenv("NOTIFY_SMTP_HOST", "smtp.example.com")
         monkeypatch.setenv("NOTIFY_EMAIL_TO", "ops@example.com")
@@ -148,6 +158,7 @@ class TestDelivery:
         assert (await _get(aid)).notified_at is not None
 
     @pytest.mark.asyncio
+    @pytest.mark.usefixtures("no_wait")
     async def test_gives_up_after_max_attempts(self, sink, monkeypatch):
         monkeypatch.setenv("NOTIFY_MAX_ATTEMPTS", "2")
         aid = await _alert()
@@ -204,7 +215,7 @@ class TestApi:
     @pytest.mark.asyncio
     async def test_test_send_reports_per_channel_and_is_audited(self, client, sink):
         r = await client.post("/notifications/test", headers=await _h("root"))
-        assert r.json()["channels"] == {"webhook": "ok"} and len(sink.webhooks) == 1
+        assert r.json()["channels"] == {"webhook": "ok"} and r.json()["configured"] and len(sink.webhooks) == 1
         async with AsyncSessionLocal() as db:
             assert "notification.test" in [x.action for x in (await db.execute(select(AuditLog))).scalars()]
 
@@ -219,3 +230,111 @@ class TestApi:
         assert (await client.get("/notifications/status", headers=await _h("sup"))).status_code == 403
         assert (await client.post("/notifications/test", headers=await _h("sup"))).status_code == 403
         assert (await client.post("/notifications/test")).status_code == 401
+
+
+class TestRetryBehaviour:
+    @pytest.mark.asyncio
+    async def test_backs_off_between_attempts(self, sink):
+        aid = await _alert()
+        sink.fail_webhook = True
+        await n.deliver_pending(AsyncSessionLocal)
+        await n.deliver_pending(AsyncSessionLocal)            # straight away: still waiting
+        assert (await _get(aid)).notify_attempts == 1
+        assert n.retry_delay_seconds(1) == 60 and n.retry_delay_seconds(3) == 240
+        assert n.retry_delay_seconds(20) == 900               # never longer than 15 minutes
+
+    @pytest.mark.asyncio
+    @pytest.mark.usefixtures("no_wait")
+    async def test_giving_up_is_logged_and_stays_visible(self, sink, monkeypatch, caplog):
+        monkeypatch.setenv("NOTIFY_MAX_ATTEMPTS", "2")
+        aid = await _alert()
+        sink.fail_webhook = True
+        with caplog.at_level("ERROR"):
+            for _ in range(3):
+                await n.deliver_pending(AsyncSessionLocal)
+        assert "Giving up on notifying alert" in caplog.text and "SUPERSECRETTOKEN" not in caplog.text
+        a = await _get(aid)
+        assert a.notified_at is None and "webhook" in a.notify_error
+
+    @pytest.mark.asyncio
+    @pytest.mark.usefixtures("no_wait")
+    async def test_one_broken_alert_does_not_block_or_repeat_the_others(self, sink, monkeypatch):
+        bad, good = await _alert(key="bad"), await _alert(key="good")
+        real = n.build_text
+
+        def flaky(alert, resolved=False):
+            if alert.id == bad:
+                raise ValueError("boom")
+            return real(alert, resolved)
+        monkeypatch.setattr(n, "build_text", flaky)
+        await n.deliver_pending(AsyncSessionLocal)
+        await n.deliver_pending(AsyncSessionLocal)
+        assert len(sink.webhooks) == 1 and (await _get(good)).notified_at is not None
+        assert (await _get(bad)).notified_at is None
+
+    @pytest.mark.asyncio
+    async def test_partial_email_refusal_is_delivered_but_not_silent(self, sink, monkeypatch):
+        monkeypatch.setenv("NOTIFY_SMTP_HOST", "smtp.example.com")
+        monkeypatch.setenv("NOTIFY_EMAIL_TO", "a@example.com, b@example.com")
+        sink.refused = 1
+        aid = await _alert()
+        await n.deliver_pending(AsyncSessionLocal)
+        a = await _get(aid)
+        assert a.notified_at is not None and "refused 1 of 2" in a.notify_error
+
+    @pytest.mark.asyncio
+    @pytest.mark.usefixtures("no_wait")
+    async def test_recovery_retries_only_the_channel_that_missed_it(self, sink, monkeypatch):
+        monkeypatch.setenv("NOTIFY_SMTP_HOST", "smtp.example.com")
+        monkeypatch.setenv("NOTIFY_EMAIL_TO", "ops@example.com")
+        aid = await _alert(kind="capture_down")
+        await n.deliver_pending(AsyncSessionLocal)
+        async with AsyncSessionLocal() as db:
+            (await db.get(Alert, aid)).resolved_at = _now()
+            await db.commit()
+        sink.fail_email = True
+        await n.deliver_pending(AsyncSessionLocal)
+        assert (await _get(aid)).resolved_notified_at is None and len(sink.webhooks) == 2
+        sink.fail_email = False
+        await n.deliver_pending(AsyncSessionLocal)
+        assert (await _get(aid)).resolved_notified_at is not None
+        assert len(sink.webhooks) == 2 and len(sink.emails) == 2      # webhook not told twice
+
+    @pytest.mark.asyncio
+    async def test_resolved_alert_below_the_severity_floor_is_not_picked_up_again(self, sink, monkeypatch):
+        monkeypatch.setenv("NOTIFY_MIN_SEVERITY", "critical")
+        aid = await _alert("warning", resolved_at=_now())
+        await n.deliver_pending(AsyncSessionLocal)
+        a = await _get(aid)
+        assert a.notified_at is not None and a.resolved_notified_at is not None and sink.webhooks == []
+
+
+class TestSafeText:
+    def _alert(self, title="Poor call quality: 1001 → 2001"):
+        return Alert(id=1, kind="poor_quality", severity="critical", title=title, detail="d", created_at=_now())
+
+    def test_email_subject_is_one_line_even_if_a_name_has_newlines(self):
+        subject, _ = n.build_text(self._alert("Poor call quality: bob\r\nBcc: evil@example.com"))
+        assert "\n" not in subject and "\r" not in subject
+
+    def test_slack_mentions_and_links_are_neutralised(self):
+        p = n.build_webhook_payload(self._alert("Poor call quality: <!channel> <https://evil|click>"), fmt="slack")
+        assert "<!channel>" not in p["text"] and "&lt;!channel&gt;" in p["text"]
+
+    def test_long_detail_is_capped(self):
+        a = self._alert()
+        a.detail = "x" * 5000
+        assert len(n.build_text(a)[1]) <= n.MAX_DETAIL + 1
+
+    def test_login_over_an_unencrypted_smtp_connection_is_refused(self, monkeypatch):
+        monkeypatch.setenv("NOTIFY_SMTP_HOST", "smtp.example.com")
+        monkeypatch.setenv("NOTIFY_EMAIL_TO", "ops@example.com")
+        monkeypatch.setenv("NOTIFY_SMTP_USER", "ops")
+        monkeypatch.setenv("NOTIFY_SMTP_STARTTLS", "false")
+        with pytest.raises(RuntimeError, match="not encrypted"):
+            n._send_email_sync("s", "b")
+
+    @pytest.mark.asyncio
+    async def test_test_send_with_nothing_configured_says_so(self, client):
+        r = await client.post("/notifications/test", headers=await _h("root"))
+        assert r.status_code == 200 and r.json() == {"configured": False, "channels": {}, "errors": {}}

@@ -7,6 +7,7 @@ recordings kept. Everything is scoped by the same rule as the call list, so a no
 user only ever sees numbers for calls involving their own extensions.
 """
 import asyncio
+import logging
 import os
 from collections import Counter
 from datetime import datetime, timedelta, timezone
@@ -22,6 +23,7 @@ from app.models.user import User
 from app.services.audio_storage import resolve_audio_path
 from app.services.permissions import call_scope, has_permission
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
 
 FINISHED = (
@@ -35,16 +37,20 @@ def _utc_now() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
-def _recordings_size(paths: list[str]) -> int:
-    total = 0
+def _recordings_size(paths: list[str]) -> tuple[int, int]:
+    """(total bytes, number of recordings that could not be found or read)."""
+    total = missing = 0
     for rel in paths:
         full = resolve_audio_path(rel)
-        if full:
-            try:
-                total += os.path.getsize(full)
-            except OSError:
-                pass
-    return total
+        try:
+            total += os.path.getsize(full) if full else 0
+            missing += 0 if full else 1
+        except OSError:
+            missing += 1
+    if missing:
+        logger.warning("Overview: %s of %s recordings could not be read; disk usage is understated",
+                       missing, len(paths))
+    return total, missing
 
 
 @router.get("")
@@ -131,5 +137,8 @@ async def overview(
     }
     # Disk usage is only meaningful (and only shown) to people who can see every call.
     if view_all:
-        result["recordings"]["bytes"] = await asyncio.to_thread(_recordings_size, recordings)
+        size, missing = await asyncio.to_thread(_recordings_size, recordings)
+        result["recordings"]["bytes"] = size
+        if missing:
+            result["recordings"]["missing"] = missing
     return result

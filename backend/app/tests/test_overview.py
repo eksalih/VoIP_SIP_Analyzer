@@ -71,7 +71,14 @@ async def test_admin_totals_cover_the_window_only(client):
     assert r["answer_rate"] == 40.0              # 2 answered of 5 finished (live call excluded)
     assert r["avg_talk_seconds"] == 45.0
     assert r["recordings"]["count"] == 2
-    assert r["recordings"]["bytes"] == 2 * 2004
+    assert r["recordings"]["bytes"] == 2 * 2004 and "missing" not in r["recordings"]
+
+
+@pytest.mark.asyncio
+async def test_missing_recording_files_are_reported_not_hidden(client, tmp_path):
+    (tmp_path / "rec" / "c.wav").unlink()
+    r = (await client.get("/overview", headers=await _h("root"))).json()
+    assert r["recordings"]["count"] == 2 and r["recordings"]["bytes"] == 0 and r["recordings"]["missing"] == 2
 
 
 @pytest.mark.asyncio

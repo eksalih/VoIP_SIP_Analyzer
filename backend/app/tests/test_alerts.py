@@ -172,3 +172,89 @@ class TestApi:
     @pytest.mark.asyncio
     async def test_unknown_alert_is_404(self, client):
         assert (await client.post("/alerts/999/acknowledge", headers=await _h("root"))).status_code == 404
+
+
+class TestHardenedRules:
+    def test_labels_from_the_network_are_kept_short_and_plain(self):
+        from app.services.alerts import _clean
+        assert _clean("bob\r\nBcc: evil@x.com") == "bobBcc evil@x.com"
+        assert "<" not in _clean("<!channel>") and len(_clean("9" * 500)) == 40
+        assert _clean(None) == "?" and _clean("<>") == "?"
+
+    @pytest.mark.asyncio
+    async def test_alert_titles_never_contain_raw_sip_text(self):
+        async with AsyncSessionLocal() as db:
+            c = Call(call_id="x", caller="<!channel>\r\nevil", called="2001", status=CallStatus.ANSWERED,
+                     source="live", start_time=_now() - timedelta(minutes=5), talk_duration=60)
+            db.add(c)
+            await db.flush()
+            db.add(_stream(c.id, loss=9))
+            await db.commit()
+        await evaluate_calls(AsyncSessionLocal)
+        title = (await _alerts())[0].title
+        assert "<" not in title and "\n" not in title and "\r" not in title
+
+    @pytest.mark.asyncio
+    async def test_capture_down_resolves_when_service_is_stopped_on_purpose(self):
+        write_status({"running": False, "error": "Cannot capture on 'eth9'"})
+        await evaluate_capture(AsyncSessionLocal)
+        write_status({"running": False, "state": "stopped"})
+        await evaluate_capture(AsyncSessionLocal)
+        assert (await _alerts())[0].resolved_at is not None
+
+    @pytest.mark.asyncio
+    async def test_running_service_with_a_leftover_error_text_does_not_flap(self):
+        write_status({"running": True, "interface": "eth1", "error": "old message"})
+        for _ in range(3):
+            await evaluate_capture(AsyncSessionLocal)
+        assert await _alerts() == []
+
+    @pytest.mark.asyncio
+    async def test_one_failing_stage_does_not_stop_the_others(self, monkeypatch):
+        import asyncio
+        from app.services import alerts as alerts_mod
+        ran = []
+
+        async def boom(sf):
+            raise RuntimeError("database is locked")
+
+        async def ok_capture(sf):
+            ran.append("capture")
+
+        async def ok_deliver(sf):
+            ran.append("deliver")
+
+        monkeypatch.setattr(alerts_mod, "evaluate_calls", boom)
+        monkeypatch.setattr(alerts_mod, "evaluate_capture", ok_capture)
+        monkeypatch.setattr(alerts_mod, "deliver_pending", ok_deliver)
+
+        async def stop(_):
+            raise asyncio.CancelledError
+        monkeypatch.setattr(alerts_mod.asyncio, "sleep", stop)
+        with pytest.raises(asyncio.CancelledError):
+            await alerts_mod.alerts_loop(AsyncSessionLocal, 1)
+        assert ran == ["capture", "deliver"]
+
+    def test_interval_setting_survives_typos_and_tiny_values(self, monkeypatch):
+        from app.services.alerts import alerts_interval
+        monkeypatch.setenv("ALERT_INTERVAL_SECONDS", "soon")
+        assert alerts_interval() == 60
+        monkeypatch.setenv("ALERT_INTERVAL_SECONDS", "0")
+        assert alerts_interval() == 5
+
+
+class TestAcknowledgeIsAtomic:
+    @pytest.mark.asyncio
+    async def test_if_the_audit_row_cannot_be_written_the_alert_stays_open(self, client, monkeypatch):
+        await _add_call("bad", streams=[_stream(0, loss=8)])
+        await evaluate_calls(AsyncSessionLocal)
+        h = await _h("sup")
+        alert_id = (await client.get("/alerts", headers=h)).json()[0]["id"]
+
+        async def failing_record(*a, **k):
+            raise RuntimeError("audit table unavailable")
+        with monkeypatch.context() as m:
+            m.setattr("app.api.alerts.audit.record", failing_record)
+            with pytest.raises(RuntimeError):
+                await client.post(f"/alerts/{alert_id}/acknowledge", headers=h)
+        assert (await client.get("/alerts/count", headers=h)).json() == {"open": 1}

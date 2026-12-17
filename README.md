@@ -150,6 +150,7 @@ Everything works with the defaults. Set options in the `.env` file in the projec
 | `ALERT_MOS_WARN` / `ALERT_MOS_CRIT` | `3.6` / `3.1` | Estimated call quality (MOS) below these raises a warning / critical alert |
 | `NOTIFY_WEBHOOK_URL` / `NOTIFY_WEBHOOK_FORMAT` | empty / `generic` | Send alerts to a Slack, Microsoft Teams or generic JSON webhook (`slack`, `teams` or `generic`) |
 | `NOTIFY_SMTP_HOST`, `NOTIFY_SMTP_PORT`, `NOTIFY_SMTP_USER`, `NOTIFY_SMTP_PASSWORD`, `NOTIFY_EMAIL_FROM`, `NOTIFY_EMAIL_TO` | empty | Email alerts through your SMTP server (`NOTIFY_EMAIL_TO` takes several addresses, comma separated) |
+| `CORS_ORIGINS` | `*` | Web addresses allowed to call the API from a browser; set your own address if the API is reachable from other networks |
 | `NOTIFY_MIN_SEVERITY` | `warning` | Only notify for this severity and above (`warning` or `critical`) |
 | `SAVE_CALL_AUDIO` | `false` | Also rebuild audio from uploaded PCAP files |
 | `DATABASE_URL` | SQLite | Use PostgreSQL instead, for example `postgresql+asyncpg://USER:PASSWORD@HOST:5432/DBNAME` |

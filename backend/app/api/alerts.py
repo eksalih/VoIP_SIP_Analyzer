@@ -28,6 +28,8 @@ class AlertOut(BaseModel):
     acknowledged_at: Optional[datetime] = None
     acknowledged_by: Optional[str] = None
     resolved_at: Optional[datetime] = None
+    notified_at: Optional[datetime] = None        # when every configured channel had delivered it
+    notify_error: Optional[str] = None            # last delivery problem (never contains URLs or secrets)
 
     model_config = {"from_attributes": True}
 
@@ -67,8 +69,9 @@ async def acknowledge(
     if alert.acknowledged_at is None:
         alert.acknowledged_at = datetime.now(timezone.utc).replace(tzinfo=None)
         alert.acknowledged_by = user.username
-        await db.commit()
+        # The acknowledgement and its audit row succeed or fail together
         await audit.record(db, user, "alert.acknowledge", call_id=alert.call_id, request=request,
-                           detail=f"alert {alert.id}: {alert.title}")
+                           detail=f"alert {alert.id}: {alert.title}", commit=False)
+        await db.commit()
         await db.refresh(alert)
     return alert

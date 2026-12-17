@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../utils/api";
 import { useAuth } from "../utils/AuthContext";
 import { can } from "../utils/auth";
@@ -17,12 +17,19 @@ export default function Overview() {
   const [status, setStatus] = useState<CaptureStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const latest = useRef(0);   // only the newest request may update the page
+
   const load = useCallback(async () => {
+    const mine = ++latest.current;
     try {
-      setData(await api.getOverview(hours));
-      if (viewAll) setStatus(await api.getCaptureStatus());
+      const d = await api.getOverview(hours);
+      const s = viewAll ? await api.getCaptureStatus() : null;
+      if (mine !== latest.current) return;      // the window changed while this was loading
+      setData(d);
+      if (s) setStatus(s);
       setError(null);
     } catch (e) {
+      if (mine !== latest.current) return;
       setError(e instanceof Error ? e.message : "Could not load the overview");
     }
   }, [hours, viewAll]);
@@ -30,7 +37,7 @@ export default function Overview() {
   useEffect(() => {
     load();
     const t = setInterval(() => { if (!document.hidden) load(); }, REFRESH_MS);
-    return () => clearInterval(t);
+    return () => { clearInterval(t); latest.current++; };
   }, [load]);
 
   const max = data ? Math.max(1, ...data.hourly.map((h) => h.total)) : 1;
@@ -75,6 +82,7 @@ export default function Overview() {
                 <span className="kpi-value">{data.recordings.count}</span>
                 <span className="kpi-label">
                   Recordings{data.recordings.bytes !== undefined ? ` · ${formatBytes(data.recordings.bytes)}` : ""}
+                  {data.recordings.missing ? ` · ${data.recordings.missing} file${data.recordings.missing > 1 ? "s" : ""} missing` : ""}
                 </span>
               </div>
             )}

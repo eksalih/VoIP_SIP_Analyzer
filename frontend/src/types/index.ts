@@ -176,7 +176,7 @@ export interface Overview {
   hourly: OverviewHour[];
   busiest_extensions: { extension: string; calls: number }[];
   most_missed_extensions: { extension: string; missed: number }[];
-  recordings: { count: number; bytes?: number };
+  recordings: { count: number; bytes?: number; missing?: number };
 }
 
 export interface AlertItem {
@@ -191,6 +191,8 @@ export interface AlertItem {
   acknowledged_at: string | null;
   acknowledged_by: string | null;
   resolved_at: string | null;
+  notified_at: string | null;
+  notify_error: string | null;
 }
 
 export interface NotificationStatus {
@@ -199,4 +201,4 @@ export interface NotificationStatus {
   email_recipients: number;
   min_severity: string;
 }
-export interface NotificationTestResult { channels: Record<string, "ok" | "failed">; errors: string[]; }
+export interface NotificationTestResult { configured: boolean; channels: Record<string, "ok" | "failed">; errors: Record<string, string>; }
