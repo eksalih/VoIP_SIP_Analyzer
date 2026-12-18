@@ -4,11 +4,12 @@ interface Props {
   streams: RTPStream[];
 }
 
-function qualityLabel(loss: number | null, jitter: number | null): { label: string; color: string } {
-  if (loss === null || jitter === null) return { label: "Unknown", color: "#8b949e" };
-  if (loss > 5 || jitter > 50)  return { label: "Poor",    color: "#f85149" };
-  if (loss > 1 || jitter > 20)  return { label: "Fair",    color: "#d29922" };
-  return                                { label: "Good",    color: "#3fb950" };
+// Same lines the alerts use (3.6 warning, 3.1 critical), so the badge and the alerts agree.
+function qualityLabel(mos: number | null): { label: string; color: string } {
+  if (mos === null) return { label: "Unknown", color: "#8b949e" };
+  if (mos < 3.1) return { label: "Poor", color: "#f85149" };
+  if (mos < 3.6) return { label: "Fair", color: "#d29922" };
+  return { label: "Good", color: "#3fb950" };
 }
 
 function fmt(v: number | null, decimals = 2, unit = ""): string {
@@ -46,7 +47,7 @@ export default function MediaQuality({ streams }: Props) {
 
       <div className="stream-grid">
         {streams.map((stream, i) => {
-          const q = qualityLabel(stream.packet_loss_pct, stream.jitter_ms);
+          const q = qualityLabel(stream.mos);
           const direction = stream.source_ip
             ? `${stream.source_ip}:${stream.source_port} → ${stream.destination_ip}:${stream.destination_port}`
             : `Stream ${i + 1}`;
@@ -131,9 +132,9 @@ export default function MediaQuality({ streams }: Props) {
 
       {/* Quality legend */}
       <div className="quality-legend">
-        <span className="legend-item" style={{ color: "#3fb950" }}>● Good — loss &lt;1%, jitter &lt;20ms</span>
-        <span className="legend-item" style={{ color: "#d29922" }}>● Fair — loss &lt;5%, jitter &lt;50ms</span>
-        <span className="legend-item" style={{ color: "#f85149" }}>● Poor — loss &gt;5% or jitter &gt;50ms</span>
+        <span className="legend-item" style={{ color: "#3fb950" }}>● Good — score 3.6 or higher</span>
+        <span className="legend-item" style={{ color: "#d29922" }}>● Fair — score 3.1 to 3.6</span>
+        <span className="legend-item" style={{ color: "#f85149" }}>● Poor — score below 3.1</span>
       </div>
     </div>
   );
