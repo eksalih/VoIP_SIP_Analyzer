@@ -1,4 +1,4 @@
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, computed_field
 from datetime import datetime
 from typing import Optional
 from app.models.call import CallStatus
@@ -76,6 +76,14 @@ class RTPStreamSchema(BaseModel):
     jitter_max_ms: Optional[float] = None
     duration_seconds: Optional[float] = None
     is_one_way: bool = False
+
+    @computed_field  # estimated listening quality, 1 (bad) to 4.5 (best); see services/quality.py
+    @property
+    def mos(self) -> Optional[float]:
+        if not self.packet_count:
+            return None
+        from app.services.quality import estimate_mos
+        return estimate_mos(self.packet_loss_pct, self.jitter_ms, self.codec)
 
 
 class CaptureFileSchema(BaseModel):

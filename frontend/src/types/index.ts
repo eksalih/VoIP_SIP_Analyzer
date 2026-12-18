@@ -29,6 +29,7 @@ export interface RTPStream {
   jitter_max_ms: number | null;
   duration_seconds: number | null;
   is_one_way: boolean;
+  mos: number | null;
 }
 
 export interface Call {

@@ -79,6 +79,10 @@ export default function MediaQuality({ streams }: Props) {
               {/* Metrics grid */}
               <div className="stream-metrics">
                 <div className="metric-item">
+                  <span className="metric-label" title="Estimated from packet loss and jitter, 1 to 4.5">Quality score (MOS)</span>
+                  <span className="metric-value">{stream.mos !== null ? stream.mos.toFixed(1) : "—"}</span>
+                </div>
+                <div className="metric-item">
                   <span className="metric-label">Codec</span>
                   <span className="metric-value mono">{stream.codec ?? `PT${stream.payload_type}`}</span>
                 </div>

@@ -279,3 +279,13 @@ class TestAcknowledgeAll:
     @pytest.mark.asyncio
     async def test_normal_users_cannot(self, client):
         assert (await client.post("/alerts/acknowledge-all", headers=await _h("sam"))).status_code == 403
+
+
+def test_rtp_stream_schema_reports_mos():
+    from app.schemas.schemas import RTPStreamSchema
+    good = RTPStreamSchema(id=1, packet_count=500, packet_loss_pct=0.0, jitter_ms=2.0, codec="PCMU")
+    bad = RTPStreamSchema(id=2, packet_count=500, packet_loss_pct=3.0, jitter_ms=2.0, codec="PCMU")
+    empty = RTPStreamSchema(id=3, packet_count=0)
+    assert good.mos > 4.0 > bad.mos
+    assert empty.mos is None
+    assert "mos" in good.model_dump()
