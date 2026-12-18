@@ -27,6 +27,40 @@ def resolve_audio_path(rel_name: Optional[str]) -> Optional[str]:
     return full if os.path.isfile(full) else None
 
 
+def audio_format() -> str:
+    """Format new recordings are stored in: 'flac' (lossless, about half the size) or 'wav'."""
+    return "wav" if os.getenv("AUDIO_FORMAT", "flac").strip().lower() == "wav" else "flac"
+
+
+def media_type_for(name: str) -> str:
+    return "audio/flac" if name.lower().endswith(".flac") else "audio/wav"
+
+
+def compress_to_flac(wav_path: str) -> str:
+    """
+    Replace a WAV with a lossless FLAC next to it and return the path that now holds the
+    recording. If anything goes wrong the WAV is kept, so a recording is never lost.
+    """
+    flac_path = os.path.splitext(wav_path)[0] + ".flac"
+    tmp_path = flac_path + ".tmp"
+    try:
+        import soundfile as sf                       # imported here: WAV still works without it
+        data, rate = sf.read(wav_path, dtype="int16", always_2d=True)
+        with sf.SoundFile(tmp_path, "w", samplerate=rate, channels=data.shape[1],
+                          format="FLAC", subtype="PCM_16") as out:
+            out.write(data)
+        os.replace(tmp_path, flac_path)
+        os.unlink(wav_path)
+        return flac_path
+    except Exception as e:
+        logger.warning(f"Could not compress {os.path.basename(wav_path)} to FLAC, keeping WAV: {e}")
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+        return wav_path
+
+
 def build_audio_response(path: str, filename: str, range_header: Optional[str], download: bool):
     """
     Serve a WAV with HTTP Range support (needed for seeking in browser players;
@@ -73,7 +107,7 @@ def build_audio_response(path: str, filename: str, range_header: Optional[str], 
                 remaining -= len(data)
                 yield data
 
-    return StreamingResponse(_chunks(), status_code=status, media_type="audio/wav", headers=headers)
+    return StreamingResponse(_chunks(), status_code=status, media_type=media_type_for(filename), headers=headers)
 
 
 def remove_audio_files(rel_names: Iterable[Optional[str]]) -> int:
@@ -92,9 +126,9 @@ def remove_audio_files(rel_names: Iterable[Optional[str]]) -> int:
 
 
 def remove_all_audio() -> int:
-    """Delete every call_*.wav in the recordings directory (used by Clear All)."""
+    """Delete every call_* recording (WAV or FLAC) in the recordings directory (used by Clear All)."""
     base = recordings_dir()
     if not os.path.isdir(base):
         return 0
-    names = [n for n in os.listdir(base) if n.startswith("call_") and n.endswith(".wav")]
+    names = [n for n in os.listdir(base) if n.startswith("call_") and n.endswith((".wav", ".flac"))]
     return remove_audio_files(names)

@@ -26,6 +26,7 @@ services:
       # v2.2.0: save reconstructed call audio (WAV, G.711 only) under ./data/recordings.
       # Off by default; recording calls may carry legal obligations in your jurisdiction.
       - SAVE_CALL_AUDIO=${SAVE_CALL_AUDIO:-false}
+      - AUDIO_FORMAT=${AUDIO_FORMAT:-flac}
       # v2.3.0 login. The first admin is created on first start; without ADMIN_PASSWORD a random
       # password is generated and saved in data/initial_admin_password.txt (never printed in the log).
       - ADMIN_USERNAME=${ADMIN_USERNAME:-admin}

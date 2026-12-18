@@ -1,3 +1,4 @@
+import os
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, delete
@@ -208,7 +209,7 @@ async def get_call_audio(
     elif starts_playback:
         await audit.record(db, user, "recording.play", call_id=call.id, request=request)
 
-    return build_audio_response(path, f"call_{call.id}.wav", range, download)
+    return build_audio_response(path, os.path.basename(path), range, download)
 
 
 @router.delete("/{call_id}")

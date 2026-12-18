@@ -1,6 +1,6 @@
 """v2.3.0 live persistence: tracker + spooler + LiveCallStore, replayed from a PCAP."""
 import os
-import wave
+import soundfile as sf
 
 import pytest
 import pytest_asyncio
@@ -87,8 +87,8 @@ class TestLiveStore:
             run = await db.get(CaptureFile, run_id)
             assert run.kind == "live" and run.answered_count == 1 and run.calls_found == 1
 
-        with wave.open(str(recordings / call.audio_path)) as w:
-            assert w.getnchannels() == 2 and w.getnframes() >= 25 * 160
+        info = sf.info(str(recordings / call.audio_path))
+        assert info.channels == 2 and info.frames >= 25 * 160
 
     @pytest.mark.asyncio
     async def test_finalize_is_idempotent_and_does_not_duplicate_children(self, tmp_path, recordings):

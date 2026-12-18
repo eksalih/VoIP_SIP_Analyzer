@@ -6,6 +6,7 @@ import os
 import wave
 
 import pytest
+import soundfile as sf
 import pytest_asyncio
 from httpx import AsyncClient, ASGITransport
 
@@ -111,14 +112,52 @@ class TestAudioReconstruction:
 
         resp = await client.get(f"/calls/{call['id']}/audio")
         assert resp.status_code == 200
-        assert resp.headers["content-type"] == "audio/wav"
+        assert resp.headers["content-type"] == "audio/flac"
+        assert "call_" in resp.headers["content-disposition"] and ".flac" in resp.headers["content-disposition"]
 
-        wav_file = tmp_path / "served.wav"
-        wav_file.write_bytes(resp.content)
-        with wave.open(str(wav_file)) as w:
-            assert w.getnchannels() == 2      # caller left, callee right
-            assert w.getframerate() == 8000
-            assert w.getnframes() >= 25 * 160
+        flac_file = tmp_path / "served.flac"
+        flac_file.write_bytes(resp.content)
+        info = sf.info(str(flac_file))
+        assert info.channels == 2             # caller left, callee right
+        assert info.samplerate == 8000
+        assert info.frames >= 25 * 160
+        assert info.format == "FLAC"
+
+    @pytest.mark.asyncio
+    async def test_wav_format_can_be_kept(self, client, tmp_path, recordings, monkeypatch):
+        monkeypatch.setenv("AUDIO_FORMAT", "wav")
+        await _upload(client, _build_call_with_rtp(tmp_path / "a.pcap"))
+        call = await _first_call(client)
+        resp = await client.get(f"/calls/{call['id']}/audio")
+        assert resp.headers["content-type"] == "audio/wav"
+        assert len(list(recordings.glob("call_*"))) == 1 and not list(recordings.glob("*.flac"))
+
+    @pytest.mark.asyncio
+    async def test_flac_is_smaller_and_lossless(self, tmp_path):
+        from app.services.audio_storage import compress_to_flac
+        import array, math
+        wav = tmp_path / "call_1.wav"
+        samples = array.array("h", (int(8000 * math.sin(i / 7)) for i in range(16000)))
+        with wave.open(str(wav), "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(8000)
+            w.writeframes(samples.tobytes())
+        before = wav.stat().st_size
+        out = compress_to_flac(str(wav))
+        assert out.endswith(".flac") and not wav.exists()
+        assert os.path.getsize(out) < before
+        data, rate = sf.read(out, dtype="int16")
+        assert rate == 8000 and list(data) == list(samples)
+
+    @pytest.mark.asyncio
+    async def test_wav_kept_when_compression_fails(self, tmp_path, monkeypatch):
+        from app.services import audio_storage
+        wav = tmp_path / "call_2.wav"
+        with wave.open(str(wav), "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(8000)
+            w.writeframes(b"\0\0" * 800)
+        monkeypatch.setattr(audio_storage.os, "replace", lambda *a: (_ for _ in ()).throw(OSError("disk full")))
+        assert audio_storage.compress_to_flac(str(wav)) == str(wav)
+        assert wav.exists() and not list(tmp_path.glob("*.tmp")) and not list(tmp_path.glob("*.flac"))
 
     @pytest.mark.asyncio
     async def test_audio_not_saved_by_default(self, client, tmp_path, monkeypatch):
@@ -155,33 +194,33 @@ class TestAudioReconstruction:
 
 class TestAudioCleanup:
     @pytest.mark.asyncio
-    async def test_delete_call_removes_wav(self, client, tmp_path, recordings):
+    async def test_delete_call_removes_recording(self, client, tmp_path, recordings):
         await _upload(client, _build_call_with_rtp(tmp_path / "a.pcap"))
         call = await _first_call(client)
-        assert len(list(recordings.glob("*.wav"))) == 1
+        assert len(list(recordings.glob("call_*"))) == 1
 
         assert (await client.delete(f"/calls/{call['id']}")).status_code == 200
-        assert list(recordings.glob("*.wav")) == []
+        assert list(recordings.glob("call_*")) == []
 
     @pytest.mark.asyncio
-    async def test_delete_capture_file_removes_wav(self, client, tmp_path, recordings):
+    async def test_delete_capture_file_removes_recording(self, client, tmp_path, recordings):
         result = await _upload(client, _build_call_with_rtp(tmp_path / "a.pcap"))
-        assert len(list(recordings.glob("*.wav"))) == 1
+        assert len(list(recordings.glob("call_*"))) == 1
 
         resp = await client.delete(f"/capture-files/{result['capture_file_id']}")
         assert resp.status_code == 200
-        assert list(recordings.glob("*.wav")) == []
+        assert list(recordings.glob("call_*")) == []
 
     @pytest.mark.asyncio
-    async def test_clear_all_removes_wavs(self, client, tmp_path, recordings):
+    async def test_clear_all_removes_recordings(self, client, tmp_path, recordings):
         await _upload(client, _build_call_with_rtp(tmp_path / "a.pcap", call_id="one@host"))
         await _upload(client, _build_call_with_rtp(tmp_path / "b.pcap", call_id="two@host"))
-        assert len(list(recordings.glob("*.wav"))) == 2
+        assert len(list(recordings.glob("call_*"))) == 2
 
         resp = await client.delete("/calls/clear-all?confirm=true")
         assert resp.status_code == 200
         assert resp.json()["deleted"]["audio_files"] == 2
-        assert list(recordings.glob("*.wav")) == []
+        assert list(recordings.glob("call_*")) == []
 
 
 class TestAnalyticsOrphanGuard:

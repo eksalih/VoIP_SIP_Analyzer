@@ -64,7 +64,7 @@ export default function AudioPlayer({ callId, status, hasAudio, codec, duration 
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `call_${callId}.wav`;
+      a.download = `call_${callId}.${blob.type.includes("flac") ? "flac" : "wav"}`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
     } catch (e) {

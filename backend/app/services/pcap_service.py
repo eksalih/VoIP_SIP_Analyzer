@@ -375,6 +375,9 @@ def write_call_audio(call: Call, a2b: list, b2a: list) -> bool:
         return False
     if not result:
         return False
+    from app.services.audio_storage import audio_format, compress_to_flac   # audio_storage imports this module
+    if audio_format() == "flac":
+        rel_name = os.path.basename(compress_to_flac(os.path.join(recordings_dir(), rel_name)))
     call.audio_path = rel_name
     call.audio_codec = result.codec
     call.audio_duration = result.duration_seconds

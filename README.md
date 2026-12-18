@@ -153,6 +153,7 @@ Everything works with the defaults. Set options in the `.env` file in the projec
 | `CORS_ORIGINS` | `*` | Web addresses allowed to call the API from a browser; set your own address if the API is reachable from other networks |
 | `NOTIFY_MIN_SEVERITY` | `warning` | Only notify for this severity and above (`warning` or `critical`) |
 | `SAVE_CALL_AUDIO` | `false` | Also rebuild audio from uploaded PCAP files |
+| `AUDIO_FORMAT` | `flac` | Recording format: `flac` (lossless, about half the size) or `wav` |
 | `DATABASE_URL` | SQLite | Use PostgreSQL instead, for example `postgresql+asyncpg://USER:PASSWORD@HOST:5432/DBNAME` |
 
 Recordings are saved in `data/recordings`. Only audio is removed by retention; call records and quality data are kept.
