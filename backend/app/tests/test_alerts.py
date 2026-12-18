@@ -258,3 +258,24 @@ class TestAcknowledgeIsAtomic:
             with pytest.raises(RuntimeError):
                 await client.post(f"/alerts/{alert_id}/acknowledge", headers=h)
         assert (await client.get("/alerts/count", headers=h)).json() == {"open": 1}
+
+
+class TestAcknowledgeAll:
+    @pytest.mark.asyncio
+    async def test_clears_every_open_alert_with_one_audit_entry(self, client):
+        for i in range(3):
+            await _add_call(f"bad{i}", streams=[_stream(0, loss=8)])
+        await evaluate_calls(AsyncSessionLocal)
+        h = await _h("sup")
+        assert (await client.get("/alerts/count", headers=h)).json() == {"open": 3}
+        r = await client.post("/alerts/acknowledge-all", headers=h)
+        assert r.json() == {"acknowledged": 3}
+        assert (await client.get("/alerts/count", headers=h)).json() == {"open": 0}
+        async with AsyncSessionLocal() as db:
+            rows = [x for x in (await db.execute(select(AuditLog))).scalars() if x.action == "alert.acknowledge_all"]
+        assert len(rows) == 1 and rows[0].detail == "3 alerts"
+        assert (await client.post("/alerts/acknowledge-all", headers=h)).json() == {"acknowledged": 0}
+
+    @pytest.mark.asyncio
+    async def test_normal_users_cannot(self, client):
+        assert (await client.post("/alerts/acknowledge-all", headers=await _h("sam"))).status_code == 403

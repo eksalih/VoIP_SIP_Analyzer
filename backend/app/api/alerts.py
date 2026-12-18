@@ -57,6 +57,26 @@ async def open_count(db: AsyncSession = Depends(get_db), user: User = Depends(re
     return {"open": n}
 
 
+@router.post("/acknowledge-all")
+async def acknowledge_all(
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require("calls.view_all")),
+):
+    """Acknowledge every open alert in one go (one audit entry for the whole batch)."""
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    open_alerts = (await db.execute(
+        select(Alert).where(Alert.acknowledged_at.is_(None), Alert.resolved_at.is_(None))
+    )).scalars().all()
+    for a in open_alerts:
+        a.acknowledged_at, a.acknowledged_by = now, user.username
+    if open_alerts:
+        await audit.record(db, user, "alert.acknowledge_all", request=request,
+                           detail=f"{len(open_alerts)} alerts", commit=False)
+    await db.commit()
+    return {"acknowledged": len(open_alerts)}
+
+
 @router.post("/{alert_id}/acknowledge", response_model=AlertOut)
 async def acknowledge(
     alert_id: int, request: Request,

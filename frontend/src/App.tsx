@@ -9,6 +9,7 @@ import LiveCalls from "./pages/LiveCalls";
 import Users from "./pages/Users";
 import Audit from "./pages/Audit";
 import Alerts from "./pages/Alerts";
+import Settings from "./pages/Settings";
 import Sidebar from "./components/shared/Sidebar";
 import { api } from "./utils/api";
 import { AUTH_EXPIRED_EVENT, can, getToken, setToken } from "./utils/auth";
@@ -16,7 +17,7 @@ import { AuthContext } from "./utils/AuthContext";
 import type { AuthUser } from "./types";
 import "./App.css";
 
-export type Page = "overview" | "alerts" | "dashboard" | "live" | "analytics" | "replay" | "users" | "audit";
+export type Page = "overview" | "alerts" | "settings" | "dashboard" | "live" | "analytics" | "replay" | "users" | "audit";
 
 export default function App() {
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -66,7 +67,7 @@ export default function App() {
   const allowed: Page[] = ["overview", "dashboard", "live"];
   if (can(user, "calls.view_all")) allowed.push("alerts", "analytics");
   if (can(user, "analysis.use")) allowed.push("replay");
-  if (can(user, "users.manage")) allowed.push("users");
+  if (can(user, "users.manage")) allowed.push("users", "settings");
   if (can(user, "audit.view")) allowed.push("audit");
   const current: Page = allowed.includes(page) ? page : "overview";
 
@@ -80,7 +81,7 @@ export default function App() {
           onNavigate={(p) => { setPage(p); setSelectedCallId(null); }}
         />
         <main className="app-main">
-          {current === "overview" && <Overview />}
+          {current === "overview" && <Overview onOpenCallLog={() => setPage("dashboard")} />}
           {current === "dashboard" && selectedCallId === null && <Dashboard onSelectCall={setSelectedCallId} />}
           {current === "dashboard" && selectedCallId !== null && (
             <CallDetail callId={selectedCallId} onBack={() => setSelectedCallId(null)} />
@@ -98,6 +99,7 @@ export default function App() {
           {current === "analytics" && <Analytics />}
           {current === "replay" && <ReplayTest />}
           {current === "users" && <Users />}
+          {current === "settings" && <Settings />}
           {current === "audit" && (
             <Audit onSelectCall={(id) => { setSelectedCallId(id); setPage("dashboard"); }} />
           )}

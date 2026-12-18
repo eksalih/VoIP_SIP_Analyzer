@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Page } from "../../App";
 import { api } from "../../utils/api";
 import { useAuth } from "../../utils/AuthContext";
@@ -20,6 +20,7 @@ const NAV_ITEMS: { id: Page; label: string; icon: string }[] = [
   { id: "analytics", label: "Analytics",  icon: "📊" },
   { id: "replay",    label: "Replay Test", icon: "🔁" },
   { id: "users",     label: "Users",       icon: "👥" },
+  { id: "settings",  label: "Settings",    icon: "⚙️" },
   { id: "audit",     label: "Audit Log",   icon: "🛡" },
 ];
 
@@ -29,12 +30,38 @@ export default function Sidebar({ currentPage, onNavigate, allowedPages, badges 
   // Show the version the backend actually reports, so the badge can never drift
   // from the running build. Fallback is shown until /health answers (or if it fails).
   const [version, setVersion] = useState("v2.3.0");
+  // On narrow screens the sidebar is a menu opened from the top bar
+  const [open, setOpen] = useState(false);
+  const menuBtn = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { setOpen(false); menuBtn.current?.focus(); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
   useEffect(() => {
     api.health().then((h) => h.version && setVersion(`v${h.version}`)).catch(() => {});
   }, []);
 
   return (
-    <aside className="sidebar">
+    <>
+    <header className="topbar">
+      <button
+        ref={menuBtn}
+        className="menu-btn"
+        aria-label={open ? "Close menu" : "Open menu"}
+        title={open ? "Close menu" : "Open menu"}
+        aria-expanded={open}
+        aria-controls="main-menu"
+        onClick={() => setOpen(!open)}
+      >
+        {open ? "✕" : "☰"}
+      </button>
+      <span className="topbar-title">Magicalsip</span>
+    </header>
+    <aside id="main-menu" className={`sidebar ${open ? "open" : ""}`}>
       <div className="sidebar-brand">
         <span className="brand-icon">📡</span>
         <span className="brand-text">Magicalsip</span>
@@ -44,7 +71,7 @@ export default function Sidebar({ currentPage, onNavigate, allowedPages, badges 
           <button
             key={item.id}
             className={`nav-item ${currentPage === item.id ? "active" : ""}`}
-            onClick={() => onNavigate(item.id)}
+            onClick={() => { onNavigate(item.id); setOpen(false); }}
           >
             <span className="nav-icon">{item.icon}</span>
             <span>{item.label}</span>
@@ -65,5 +92,6 @@ export default function Sidebar({ currentPage, onNavigate, allowedPages, badges 
       </div>
       {showPassword && <ChangePasswordDialog onClose={() => setShowPassword(false)} />}
     </aside>
+    </>
   );
 }

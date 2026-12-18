@@ -42,6 +42,8 @@ export const api = {
 
   acknowledgeAlert: (id: number) => apiFetch<AlertItem>(`/alerts/${id}/acknowledge`, { method: "POST" }),
 
+  acknowledgeAllAlerts: () => apiFetch<{ acknowledged: number }>("/alerts/acknowledge-all", { method: "POST" }),
+
   getNotificationStatus: () => apiFetch<NotificationStatus>("/notifications/status"),
 
   sendTestNotification: () => apiFetch<NotificationTestResult>("/notifications/test", { method: "POST" }),

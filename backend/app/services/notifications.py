@@ -157,7 +157,7 @@ async def _post_webhook(payload: dict) -> None:
     async with httpx.AsyncClient(timeout=10, follow_redirects=False) as client:
         r = await client.post(os.environ["NOTIFY_WEBHOOK_URL"].strip(), json=payload)
     if r.status_code >= 300:
-        raise RuntimeError(f"webhook answered HTTP {r.status_code}")
+        raise RuntimeError(f"the server answered HTTP {r.status_code}")
 
 
 def _send_email_sync(subject: str, body: str) -> int:
@@ -194,13 +194,19 @@ async def _send_email(subject: str, body: str) -> int:
 
 def _safe_error(exc: Exception) -> str:
     """A short reason that cannot leak the webhook URL, SMTP host or credentials."""
+    if isinstance(exc, httpx.TimeoutException):
+        return "the server did not answer in time"
+    if isinstance(exc, httpx.ConnectError):
+        return "could not connect"
     if isinstance(exc, httpx.HTTPError):
-        return f"webhook request failed ({type(exc).__name__})"
+        return "the request failed"
     if isinstance(exc, smtplib.SMTPAuthenticationError):
-        return "email login was rejected"
+        return "the mail server rejected the login"
+    if isinstance(exc, TimeoutError):
+        return "the mail server did not answer in time"
     if isinstance(exc, (smtplib.SMTPException, OSError)):
-        return f"email could not be sent ({type(exc).__name__})"
-    return str(exc)[:120] if isinstance(exc, RuntimeError) else type(exc).__name__
+        return "the mail could not be sent"
+    return str(exc)[:120] if isinstance(exc, RuntimeError) else "unexpected error"
 
 
 # ── delivery ────────────────────────────────────────────────────────────────────

@@ -6,33 +6,31 @@ import { formatBytes, formatDuration, parseServerTime } from "../utils/format";
 import CaptureBanner from "../components/shared/CaptureBanner";
 import type { CaptureStatus, Overview as OverviewData } from "../types";
 
-const WINDOWS = [6, 24, 72];
+const HOURS = 24;            // a dashboard is a fixed glance; date ranges live in Analytics
 const REFRESH_MS = 30000;
 
-export default function Overview() {
+export default function Overview({ onOpenCallLog }: { onOpenCallLog: () => void }) {
   const { user } = useAuth();
   const viewAll = can(user, "calls.view_all");
-  const [hours, setHours] = useState(24);
   const [data, setData] = useState<OverviewData | null>(null);
   const [status, setStatus] = useState<CaptureStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
-
   const latest = useRef(0);   // only the newest request may update the page
 
   const load = useCallback(async () => {
     const mine = ++latest.current;
     try {
-      const d = await api.getOverview(hours);
+      const d = await api.getOverview(HOURS);
       const s = viewAll ? await api.getCaptureStatus() : null;
-      if (mine !== latest.current) return;      // the window changed while this was loading
+      if (mine !== latest.current) return;
       setData(d);
       if (s) setStatus(s);
       setError(null);
     } catch (e) {
       if (mine !== latest.current) return;
-      setError(e instanceof Error ? e.message : "Could not load the overview");
+      setError(e instanceof Error ? e.message : "The overview could not be loaded.");
     }
-  }, [hours, viewAll]);
+  }, [viewAll]);
 
   useEffect(() => {
     load();
@@ -41,49 +39,84 @@ export default function Overview() {
   }, [load]);
 
   const max = data ? Math.max(1, ...data.hourly.map((h) => h.total)) : 1;
-  // Label roughly every fourth bar so the axis stays readable at any window size
-  const step = data ? Math.max(1, Math.ceil(data.hourly.length / 8)) : 1;
+  // Label roughly every fourth bar (every sixth on a phone) so the axis stays readable
+  const narrow = typeof window !== "undefined" && window.matchMedia("(max-width: 767.98px)").matches;
+  const step = data ? Math.max(1, Math.ceil(data.hourly.length / (narrow ? 4 : 8))) : 1;
+
+  const others = data
+    ? [
+        data.rejected > 0 && `${data.rejected} rejected`,
+        data.failed > 0 && `${data.failed} failed`,
+        data.in_progress > 0 && `${data.in_progress} in progress`,
+      ].filter(Boolean).join(" · ")
+    : "";
 
   return (
     <div className="page">
       <div className="page-header">
         <h1 className="page-title">Overview</h1>
         <p className="page-subtitle">
-          {viewAll ? "All monitored calls" : "Calls for your extensions"} · last {hours} hours
+          {viewAll ? "All monitored calls" : "Calls for your extensions"} · last {HOURS} hours
         </p>
       </div>
 
-      <div className="ov-window">
-        {WINDOWS.map((w) => (
-          <button key={w} className={w === hours ? "active" : ""} onClick={() => setHours(w)}>{w}h</button>
-        ))}
-      </div>
-
       {viewAll && status && <CaptureBanner s={status} />}
-      {error && <div className="upload-error-banner">{error}</div>}
+      {error && (
+        <div className="upload-error-banner banner-row" role="alert">
+          <span>{error}</span>
+          <button className="action-btn" onClick={load}>Try again</button>
+        </div>
+      )}
 
       {!data ? (
         !error && <div className="loading-state"><div className="spinner" /></div>
       ) : data.total === 0 ? (
-        <div className="empty-state"><p>No calls in the last {hours} hours.</p></div>
+        <div className="empty-state">
+          <strong>No calls in the last {HOURS} hours</strong>
+          <p>
+            {viewAll
+              ? "Calls show up here once live capture is running or a capture file is uploaded."
+              : "Calls for your extensions show up here as soon as they happen."}
+          </p>
+          {viewAll && <button className="action-btn primary" onClick={onOpenCallLog}>Open Call Log</button>}
+        </div>
       ) : (
         <>
           <div className="kpi-grid">
-            <div className="kpi-card"><span className="kpi-value">{data.total}</span><span className="kpi-label">Calls</span></div>
-            <div className="kpi-card answered"><span className="kpi-value">{data.answered}</span><span className="kpi-label">Answered</span></div>
-            <div className="kpi-card missed"><span className="kpi-value">{data.missed}</span><span className="kpi-label">Missed</span></div>
-            {data.rejected > 0 && <div className="kpi-card rejected"><span className="kpi-value">{data.rejected}</span><span className="kpi-label">Rejected</span></div>}
-            {data.failed > 0 && <div className="kpi-card failed"><span className="kpi-value">{data.failed}</span><span className="kpi-label">Failed</span></div>}
-            {data.in_progress > 0 && <div className="kpi-card"><span className="kpi-value">{data.in_progress}</span><span className="kpi-label">In progress</span></div>}
-            {data.answer_rate !== null && <div className="kpi-card"><span className="kpi-value">{data.answer_rate}%</span><span className="kpi-label">Answer rate</span></div>}
-            {data.avg_talk_seconds !== null && <div className="kpi-card"><span className="kpi-value">{formatDuration(data.avg_talk_seconds)}</span><span className="kpi-label">Avg talk time</span></div>}
+            <div className="kpi-card">
+              <span className="kpi-value">{data.total}</span>
+              <span className="kpi-label">Calls</span>
+              {others && <span className="kpi-meta">{others}</span>}
+            </div>
+            <div className="kpi-card answered">
+              <span className="kpi-value">{data.answered}</span>
+              <span className="kpi-label">Answered</span>
+              {data.avg_talk_seconds !== null && (
+                <span className="kpi-meta">avg talk {formatDuration(data.avg_talk_seconds)}</span>
+              )}
+            </div>
+            <div className="kpi-card missed">
+              <span className="kpi-value">{data.missed}</span>
+              <span className="kpi-label">Missed</span>
+            </div>
+            {data.answer_rate !== null && (
+              <div className="kpi-card">
+                <span className="kpi-value">{data.answer_rate}%</span>
+                <span className="kpi-label">Answer rate</span>
+              </div>
+            )}
             {data.recordings.count > 0 && (
               <div className="kpi-card">
                 <span className="kpi-value">{data.recordings.count}</span>
-                <span className="kpi-label">
-                  Recordings{data.recordings.bytes !== undefined ? ` · ${formatBytes(data.recordings.bytes)}` : ""}
-                  {data.recordings.missing ? ` · ${data.recordings.missing} file${data.recordings.missing > 1 ? "s" : ""} missing` : ""}
-                </span>
+                <span className="kpi-label">Recordings</span>
+                {(data.recordings.bytes !== undefined || !!data.recordings.missing) && (
+                  <span className="kpi-meta">
+                    {data.recordings.bytes !== undefined && formatBytes(data.recordings.bytes)}
+                    {data.recordings.missing
+                      ? `${data.recordings.bytes !== undefined ? " · " : ""}${data.recordings.missing} file${data.recordings.missing > 1 ? "s" : ""} missing`
+                      : ""}
+                  </span>
+                )}
               </div>
             )}
           </div>
