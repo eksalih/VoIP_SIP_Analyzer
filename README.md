@@ -156,7 +156,7 @@ Everything works with the defaults. Set options in the `.env` file in the projec
 | `AUDIO_FORMAT` | `flac` | Recording format: `flac` (lossless, about half the size) or `wav` |
 | `DATABASE_URL` | SQLite | Use PostgreSQL instead, for example `postgresql+asyncpg://USER:PASSWORD@HOST:5432/DBNAME` |
 
-Recordings are saved in `data/recordings`. Only audio is removed by retention; call records and quality data are kept. Alert notifications, email and the scheduled summary are set up by an admin in **Settings**, not in `.env`: webhook (Slack, Teams or generic JSON), mail server, who receives alerts and the summary, when the summary goes out and which details it contains. The webhook address and mail password are stored encrypted in the database and are never shown again. Use *Send test notification* and *Preview summary* there to check your setup. If you used the old `NOTIFY_*` or `REPORT_*` variables, they still work until you save a value in Settings, after which you can delete them.
+Recordings are saved in `data/recordings`. Only audio is removed by retention; call records and quality data are kept. Alert notifications, email and the scheduled summary are set up by an admin in **Settings**, not in `.env`: webhook (Slack, Teams or generic JSON), mail server, who receives alerts and the summary, when the summary goes out and which details it contains. The webhook address and mail password are stored encrypted in the database and are never shown again. Use *Send test notification* and *Preview summary* there to check your setup. The old `NOTIFY_*` and `REPORT_*` variables in `.env` are no longer passed to the container, so enter those values in Settings once.
 
 ---
 
