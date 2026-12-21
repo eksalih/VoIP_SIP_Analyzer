@@ -19,7 +19,7 @@ PCAPs. Your PBX and phones are not touched and do not know it is there.
   (the first stays for the web UI). A Raspberry Pi 5 (arm64) or an x86 mini-PC with 8 GB RAM
   is enough for roughly 10 simultaneous calls.
 * A switch that supports port mirroring (SPAN).
-* An SSD for recordings. A G.711 call is about **115 MB per hour** of audio.
+* An SSD for recordings. A G.711 call is about **55 MB per hour** of audio as FLAC (about 115 MB as WAV, see `AUDIO_FORMAT`).
 * Unencrypted SIP and RTP. TLS and SRTP calls are detected only as far as the signalling
   is readable; they cannot be recorded (see Limitations).
 
@@ -111,6 +111,7 @@ Every recording play and download, deletion and login is written to the **Audit 
   |---------|---------|---------|
   | `RECORDINGS_RETENTION_DAYS` | 180 | Delete recordings older than this (0 = keep forever) |
   | `RECORDINGS_MAX_GB` | 0 | If recordings exceed this size, delete the oldest first (0 = no limit) |
+  | `AUDIO_FORMAT` | flac | Recording format: `flac` (lossless, about half the size) or `wav` |
   | `ALERTS_ENABLED` | true | Alerts for poor quality, one-way audio and a stopped capture service |
   | `ALERT_MOS_WARN` / `ALERT_MOS_CRIT` | 3.6 / 3.1 | Estimated MOS below these raises a warning / critical alert |
 

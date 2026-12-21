@@ -15,9 +15,11 @@ Made for VoIP engineers, telecom administrators and support teams who troublesho
 
 * See every call and its outcome without reading hundreds of SIP messages in Wireshark
 * Inspect a call's SIP message flow, timeline and details
-* Check audio quality: packet loss, jitter and one-way audio
-* Play back call recordings (caller on the left channel, callee on the right)
+* Check audio quality: packet loss, jitter, one-way audio and an estimated quality score (MOS) for each call
+* Get a daily overview: calls per hour, answer rate, busiest and most-missed extensions
+* Play back call recordings (caller on the left channel, callee on the right), stored as lossless FLAC to save disk space
 * Watch live calls and see whether capture is healthy
+* Get alerts for poor call quality, one-way audio and a stopped capture service, and have them sent to Slack, Teams, a webhook or email
 * Give each person their own login, limited to the extensions they should see
 * Keep an audit trail of who played, downloaded or deleted what
 * View statistics and export call lists as CSV or PDF
@@ -129,9 +131,9 @@ Full guide with switch setup, troubleshooting and all settings: [docs/LIVE_CAPTU
 
 | Role       | Access |
 | ---------- | ------ |
-| Admin      | Everything: users, deleting data, recordings, audit log |
-| Supervisor | All calls and live calls, play and download recordings, upload captures, analytics |
-| User       | Only calls for their own extensions; can play those recordings |
+| Admin      | Everything: users, notification settings, deleting data, recordings, audit log |
+| Supervisor | All calls and live calls, alerts, play and download recordings, upload captures, analytics |
+| User       | Only calls for their own extensions and their overview; can play those recordings |
 
 ---
 
@@ -152,11 +154,12 @@ Everything works with the defaults. Set options in the `.env` file in the projec
 | `NOTIFY_SMTP_HOST`, `NOTIFY_SMTP_PORT`, `NOTIFY_SMTP_USER`, `NOTIFY_SMTP_PASSWORD`, `NOTIFY_EMAIL_FROM`, `NOTIFY_EMAIL_TO` | empty | Email alerts through your SMTP server (`NOTIFY_EMAIL_TO` takes several addresses, comma separated) |
 | `CORS_ORIGINS` | `*` | Web addresses allowed to call the API from a browser; set your own address if the API is reachable from other networks |
 | `NOTIFY_MIN_SEVERITY` | `warning` | Only notify for this severity and above (`warning` or `critical`) |
+| `NOTIFY_SMTP_ALLOW_PLAINTEXT` | `false` | Allow email login without encryption. Leave off unless your mail server cannot use TLS |
 | `SAVE_CALL_AUDIO` | `false` | Also rebuild audio from uploaded PCAP files |
 | `AUDIO_FORMAT` | `flac` | Recording format: `flac` (lossless, about half the size) or `wav` |
 | `DATABASE_URL` | SQLite | Use PostgreSQL instead, for example `postgresql+asyncpg://USER:PASSWORD@HOST:5432/DBNAME` |
 
-Recordings are saved in `data/recordings`. Only audio is removed by retention; call records and quality data are kept.
+Recordings are saved in `data/recordings`. Only audio is removed by retention; call records and quality data are kept. To test notifications, open **Settings** as an admin and use *Send test notification*.
 
 ---
 
@@ -169,7 +172,7 @@ or, to run without Docker:
 * Python 3.11+
 * Node.js 18+
 
-For live monitoring: a **Linux** machine (Docker Desktop on Windows or macOS cannot reach the physical network cards), a second network card for the mirror port and an SSD for recordings. A Raspberry Pi 5 or a small x86 PC with 8 GB RAM is enough for about 10 simultaneous calls. Recording uses roughly 115 MB per hour of call audio.
+For live monitoring: a **Linux** machine (Docker Desktop on Windows or macOS cannot reach the physical network cards), a second network card for the mirror port and an SSD for recordings. A Raspberry Pi 5 or a small x86 PC with 8 GB RAM is enough for about 10 simultaneous calls. Recording uses roughly 55 MB per hour of call audio as FLAC (about 115 MB as WAV).
 
 ---
 
