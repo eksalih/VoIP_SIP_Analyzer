@@ -1230,3 +1230,23 @@ body {
   border-radius: 6px; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; font-family: inherit;
 }
 @media (max-width: 767.98px) { .notify-panel { flex-direction: column; align-items: stretch; } }
+
+/* ── Settings form ───────────────────────────────────────── */
+.settings-form h3 { margin-bottom: 14px; }
+.field-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px 18px; }
+.field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.field-label { font-size: 13px; color: var(--text-muted); font-weight: 600; }
+.field .search-input { width: 100%; box-sizing: border-box; min-height: 36px; }
+.field-inline { display: flex; gap: 8px; }
+.field-inline .search-input { flex: 1; }
+.check-group { border: 0; padding: 0; margin: 16px 0 0; display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.check-group legend { width: 100%; margin-bottom: 8px; padding: 0; }
+.check { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
+.check input { width: 18px; height: 18px; }
+.settings-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 16px; }
+.settings-note { margin: 0 0 14px; }
+.field .search-input:focus-visible, .check input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 767.98px) {
+  .field .search-input, .check { min-height: 44px; }
+  .field-inline { flex-direction: column; }
+}

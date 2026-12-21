@@ -203,6 +203,8 @@ export interface NotificationStatus {
   email_recipients: number;
   min_severity: string;
 }
+export interface SettingEntry { source: "app" | "environment" | "default"; value?: string; set?: boolean; }
+export interface SettingsResponse { settings: Record<string, SettingEntry>; report_sections: string[]; }
 export interface ReportStatus { schedule: "off" | "daily" | "weekly"; hour: number; timezone: string; channels: string[]; }
 export interface ReportPreview { subject: string; body: string; }
 export interface NotificationTestResult { configured: boolean; channels: Record<string, "ok" | "failed">; errors: Record<string, string>; }

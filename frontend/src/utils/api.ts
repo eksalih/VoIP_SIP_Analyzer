@@ -1,4 +1,4 @@
-import type { Call, Analytics, UploadResult, BatchUploadResult, CaptureFile, AuthUser, AdminUser, AuditEntry, CaptureStatus, Overview, AlertItem, NotificationStatus, ReportStatus, ReportPreview, NotificationTestResult } from "../types";
+import type { Call, Analytics, UploadResult, BatchUploadResult, CaptureFile, AuthUser, AdminUser, AuditEntry, CaptureStatus, Overview, AlertItem, NotificationStatus, SettingsResponse, ReportStatus, ReportPreview, NotificationTestResult } from "../types";
 import { AUTH_EXPIRED_EVENT, getToken, setToken } from "./auth";
 
 const BASE = import.meta.env.VITE_API_URL || "http://localhost:8000";
@@ -47,6 +47,15 @@ export const api = {
   getNotificationStatus: () => apiFetch<NotificationStatus>("/notifications/status"),
 
   sendTestNotification: () => apiFetch<NotificationTestResult>("/notifications/test", { method: "POST" }),
+
+  getSettings: () => apiFetch<SettingsResponse>("/settings"),
+
+  saveSettings: (values: Record<string, string | boolean | number>) =>
+    apiFetch<SettingsResponse>("/settings", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ values }),
+    }),
 
   getReportStatus: () => apiFetch<ReportStatus>("/reports/status"),
 

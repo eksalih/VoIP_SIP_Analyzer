@@ -151,17 +151,12 @@ Everything works with the defaults. Set options in the `.env` file in the projec
 | `RECORDINGS_MAX_GB` | `0` | Keep recordings under this size, oldest deleted first (0 means no limit) |
 | `ALERTS_ENABLED` | `true` | Raise alerts for poor call quality, one-way audio and a stopped capture service |
 | `ALERT_MOS_WARN` / `ALERT_MOS_CRIT` | `3.6` / `3.1` | Estimated call quality (MOS) below these raises a warning / critical alert |
-| `NOTIFY_WEBHOOK_URL` / `NOTIFY_WEBHOOK_FORMAT` | empty / `generic` | Send alerts to a Slack, Microsoft Teams or generic JSON webhook (`slack`, `teams` or `generic`) |
-| `NOTIFY_SMTP_HOST`, `NOTIFY_SMTP_PORT`, `NOTIFY_SMTP_USER`, `NOTIFY_SMTP_PASSWORD`, `NOTIFY_EMAIL_FROM`, `NOTIFY_EMAIL_TO` | empty | Email alerts through your SMTP server (`NOTIFY_EMAIL_TO` takes several addresses, comma separated) |
-| `REPORT_SCHEDULE`, `REPORT_HOUR`, `REPORT_TIMEZONE` | `off`, `8`, `UTC` | Send a summary of calls and alerts every day or every Monday (`daily` or `weekly`) at this hour, to your webhook and email |
 | `CORS_ORIGINS` | `*` | Web addresses allowed to call the API from a browser; set your own address if the API is reachable from other networks |
-| `NOTIFY_MIN_SEVERITY` | `warning` | Only notify for this severity and above (`warning` or `critical`) |
-| `NOTIFY_SMTP_ALLOW_PLAINTEXT` | `false` | Allow email login without encryption. Leave off unless your mail server cannot use TLS |
 | `SAVE_CALL_AUDIO` | `false` | Also rebuild audio from uploaded PCAP files |
 | `AUDIO_FORMAT` | `flac` | Recording format: `flac` (lossless, about half the size) or `wav` |
 | `DATABASE_URL` | SQLite | Use PostgreSQL instead, for example `postgresql+asyncpg://USER:PASSWORD@HOST:5432/DBNAME` |
 
-Recordings are saved in `data/recordings`. Only audio is removed by retention; call records and quality data are kept. To test notifications, open **Settings** as an admin and use *Send test notification*.
+Recordings are saved in `data/recordings`. Only audio is removed by retention; call records and quality data are kept. Alert notifications, email and the scheduled summary are set up by an admin in **Settings**, not in `.env`: webhook (Slack, Teams or generic JSON), mail server, who receives alerts and the summary, when the summary goes out and which details it contains. The webhook address and mail password are stored encrypted in the database and are never shown again. Use *Send test notification* and *Preview summary* there to check your setup. If you used the old `NOTIFY_*` or `REPORT_*` variables, they still work until you save a value in Settings, after which you can delete them.
 
 ---
 
