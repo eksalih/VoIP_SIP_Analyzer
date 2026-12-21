@@ -19,3 +19,12 @@ def _default_admin(request):
         id=0, username="test-admin", role="admin", is_active=True)
     yield
     app.dependency_overrides.pop(get_current_user, None)
+
+
+@pytest.fixture(autouse=True)
+def _no_saved_settings():
+    """Settings saved in the app are cached in memory; start every test without them."""
+    from app.services import app_settings
+    app_settings.clear_cache()
+    yield
+    app_settings.clear_cache()

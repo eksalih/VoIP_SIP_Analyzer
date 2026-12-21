@@ -54,7 +54,7 @@ class Sink:
                 raise httpx.ConnectError(f"cannot reach {SECRET_URL}")
             self.webhooks.append(payload)
 
-        async def email(subject, body):
+        async def email(subject, body, recipients=None):
             if self.fail_email:
                 raise OSError("smtp down")
             self.emails.append((subject, body))

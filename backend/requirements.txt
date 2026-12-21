@@ -22,6 +22,9 @@ soundfile>=0.12,<1
 # Time zone data for REPORT_TIMEZONE (slim Docker images ship none)
 tzdata
 
+# Encrypts the webhook address and mail password saved in the app
+cryptography>=42
+
 pytest==9.2.0
 pytest-asyncio==1.5.0
 httpx==0.28.1

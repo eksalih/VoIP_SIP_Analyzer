@@ -5,16 +5,18 @@ import os
 from contextlib import asynccontextmanager
 
 from app.db.database import init_db, AsyncSessionLocal
+from app.services import app_settings
 from app.services.reports import reports_loop, schedule as report_schedule
 from app.services.alerts import alerts_enabled, alerts_interval, alerts_loop
 from app.services.retention import retention_loop
-from app.api import calls, analytics, upload, health, replay, capture_files, export, auth, users, capture, overview, alerts, notifications, reports
+from app.api import calls, analytics, upload, health, replay, capture_files, export, auth, users, capture, overview, alerts, notifications, reports, settings as settings_api
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await init_db()
     await auth.bootstrap_admin(AsyncSessionLocal)
+    await app_settings.refresh(AsyncSessionLocal)
     task = asyncio.create_task(
         retention_loop(AsyncSessionLocal, float(os.getenv("RETENTION_INTERVAL_SECONDS", 3600)))
     )
@@ -62,6 +64,7 @@ app.include_router(upload.router, prefix="/upload-pcap", tags=["Upload"],
 app.include_router(notifications.router, prefix="/notifications", tags=["Notifications"])
 app.include_router(alerts.router, prefix="/alerts", tags=["Alerts"])
 app.include_router(reports.router, prefix="/reports", tags=["Reports"])
+app.include_router(settings_api.router, prefix="/settings", tags=["Settings"])
 app.include_router(overview.router, prefix="/overview", tags=["Overview"])
 app.include_router(calls.router, prefix="/calls", tags=["Calls"])
 app.include_router(capture_files.router, prefix="/capture-files", tags=["Capture Files"],

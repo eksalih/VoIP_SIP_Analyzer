@@ -1,8 +1,8 @@
 """
 Alert notifications (beta): webhook (Slack, Microsoft Teams or generic JSON) and email.
 
-Configured entirely through environment variables, so nothing secret is stored in the
-database. Delivery is retried from the alert loop, with a growing pause between attempts,
+Configured in the app (Settings), or by environment variables as a fallback. The webhook address and mail
+password are stored encrypted. Delivery is retried from the alert loop, with a growing pause between attempts,
 until every configured channel has succeeded or NOTIFY_MAX_ATTEMPTS is reached. A channel
 that already delivered is not sent again on a retry. Giving up is logged as an error and
 stays visible on the alert (notify_error).
@@ -34,6 +34,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.models.alert import Alert
+from app.services.app_settings import get as cfg, refresh as refresh_settings
 
 logger = logging.getLogger(__name__)
 # httpx logs every request line at INFO, and the request line is the (secret) webhook URL
@@ -48,31 +49,31 @@ MAX_DETAIL = 300
 
 
 def _flag(name: str, default: bool) -> bool:
-    raw = os.getenv(name)
-    return default if raw is None else raw.strip().lower() in ("1", "true", "yes", "on")
+    raw = cfg(name)
+    return default if raw is None or not raw.strip() else raw.strip().lower() in ("1", "true", "yes", "on")
 
 
 def _int(name: str, default: int) -> int:
     try:
-        return int(os.getenv(name, default))
+        return int(cfg(name) or default)
     except ValueError:
         return default
 
 
 def webhook_configured() -> bool:
-    return bool(os.getenv("NOTIFY_WEBHOOK_URL", "").strip())
+    return bool(cfg("NOTIFY_WEBHOOK_URL", "").strip())
 
 
 def webhook_format() -> str:
-    return os.getenv("NOTIFY_WEBHOOK_FORMAT", "generic").strip().lower()
+    return cfg("NOTIFY_WEBHOOK_FORMAT", "generic").strip().lower()
 
 
 def email_recipients() -> list[str]:
-    return [a.strip() for a in os.getenv("NOTIFY_EMAIL_TO", "").split(",") if a.strip()]
+    return [a.strip() for a in cfg("NOTIFY_EMAIL_TO", "").split(",") if a.strip()]
 
 
 def email_configured() -> bool:
-    return bool(os.getenv("NOTIFY_SMTP_HOST", "").strip() and email_recipients())
+    return bool(cfg("NOTIFY_SMTP_HOST", "").strip() and email_recipients())
 
 
 def configured_channels() -> list[str]:
@@ -80,7 +81,7 @@ def configured_channels() -> list[str]:
 
 
 def min_severity() -> str:
-    v = os.getenv("NOTIFY_MIN_SEVERITY", "warning").strip().lower()
+    v = cfg("NOTIFY_MIN_SEVERITY", "warning").strip().lower()
     return v if v in SEVERITY_RANK else "warning"
 
 
@@ -112,7 +113,7 @@ def build_text(alert: Alert, resolved: bool = False) -> tuple[str, str]:
     else:
         subject = f"{ICON.get(alert.severity, '')} {_one_line(alert.title)}".strip()
         body = (alert.detail or alert.title or "")[:MAX_DETAIL]
-    base = os.getenv("NOTIFY_BASE_URL", "").strip().rstrip("/")
+    base = cfg("NOTIFY_BASE_URL", "").strip().rstrip("/")
     if base:
         body += f"\n{base}"
     return subject, body
@@ -155,26 +156,26 @@ def build_webhook_payload(alert: Alert, resolved: bool = False, fmt: Optional[st
 async def _post_webhook(payload: dict) -> None:
     # No redirects: a webhook URL that bounces elsewhere is a misconfiguration, not something to follow.
     async with httpx.AsyncClient(timeout=10, follow_redirects=False) as client:
-        r = await client.post(os.environ["NOTIFY_WEBHOOK_URL"].strip(), json=payload)
+        r = await client.post(cfg("NOTIFY_WEBHOOK_URL").strip(), json=payload)
     if r.status_code >= 300:
         raise RuntimeError(f"the server answered HTTP {r.status_code}")
 
 
-def _send_email_sync(subject: str, body: str) -> int:
+def _send_email_sync(subject: str, body: str, recipients: Optional[list] = None) -> int:
     """Send the message. Returns how many recipients the server refused (0 = all accepted)."""
-    host = os.environ["NOTIFY_SMTP_HOST"].strip()
+    host = cfg("NOTIFY_SMTP_HOST").strip()
     implicit_tls = _flag("NOTIFY_SMTP_SSL", False)
     starttls = _flag("NOTIFY_SMTP_STARTTLS", True)
     port = _int("NOTIFY_SMTP_PORT", 465 if implicit_tls else 587)
-    user = os.getenv("NOTIFY_SMTP_USER", "").strip()
-    sender = os.getenv("NOTIFY_EMAIL_FROM", "").strip() or user or "magicalsip@localhost"
+    user = cfg("NOTIFY_SMTP_USER", "").strip()
+    sender = cfg("NOTIFY_EMAIL_FROM", "").strip() or user or "magicalsip@localhost"
 
     if user and not (implicit_tls or starttls) and not _flag("NOTIFY_SMTP_ALLOW_PLAINTEXT", False):
         raise RuntimeError("email login refused: the connection is not encrypted "
                            "(enable NOTIFY_SMTP_STARTTLS or NOTIFY_SMTP_SSL)")
 
     msg = EmailMessage()
-    msg["Subject"], msg["From"], msg["To"] = _one_line(subject), sender, ", ".join(email_recipients())
+    msg["Subject"], msg["From"], msg["To"] = _one_line(subject), sender, ", ".join(recipients or email_recipients())
     msg.set_content(body)
 
     ctx = ssl.create_default_context()
@@ -183,13 +184,13 @@ def _send_email_sync(subject: str, body: str) -> int:
         if not implicit_tls and starttls:
             smtp.starttls(context=ctx)
         if user:
-            smtp.login(user, os.getenv("NOTIFY_SMTP_PASSWORD", ""))
+            smtp.login(user, cfg("NOTIFY_SMTP_PASSWORD", ""))
         refused = smtp.send_message(msg)       # {recipient: error} for the ones the server rejected
     return len(refused)
 
 
-async def _send_email(subject: str, body: str) -> int:
-    return await asyncio.to_thread(_send_email_sync, subject, body)
+async def _send_email(subject: str, body: str, recipients: Optional[list] = None) -> int:
+    return await asyncio.to_thread(_send_email_sync, subject, body, recipients)
 
 
 def _safe_error(exc: Exception) -> str:
@@ -212,7 +213,7 @@ def _safe_error(exc: Exception) -> str:
 # ── delivery ────────────────────────────────────────────────────────────────────
 
 async def send_to_channels(subject: str, payload: dict, body: str,
-                           skip: set[str]) -> tuple[set[str], dict[str, str]]:
+                           skip: set[str], recipients: Optional[list] = None) -> tuple[set[str], dict[str, str]]:
     """Try every configured channel not in `skip`. Returns (channels that delivered, problems by channel).
     A channel can be delivered and still report a problem (some email recipients were refused)."""
     done: set[str] = set()
@@ -225,10 +226,11 @@ async def send_to_channels(subject: str, payload: dict, body: str,
             problems["webhook"] = _safe_error(e)
     if email_configured() and "email" not in skip:
         try:
-            refused = await _send_email(subject, body)
+            to = recipients or email_recipients()
+            refused = await _send_email(subject, body, recipients) if recipients else await _send_email(subject, body)
             done.add("email")
             if refused:
-                problems["email"] = f"the mail server refused {refused} of {len(email_recipients())} recipients"
+                problems["email"] = f"the mail server refused {refused} of {len(to)} recipients"
         except Exception as e:
             problems["email"] = _safe_error(e)
     return done, problems
@@ -258,6 +260,7 @@ def _due(attempts: int, last: Optional[datetime]) -> bool:
 
 async def deliver_pending(session_factory: async_sessionmaker) -> int:
     """Send new alerts (and 'recovered' notes) that have not been delivered yet. Returns alerts delivered."""
+    await refresh_settings(session_factory)          # pick up changes made in Settings
     channels = set(configured_channels())
     if not channels:
         return 0

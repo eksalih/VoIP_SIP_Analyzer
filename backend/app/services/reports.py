@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from app.api.overview import compute_overview
 from app.models.alert import Alert
 from app.services import notifications
+from app.services.app_settings import REPORT_SECTIONS, get as cfg, refresh as refresh_settings
 
 logger = logging.getLogger(__name__)
 
@@ -28,20 +29,20 @@ RETRY_MINUTES = 15
 
 
 def schedule() -> str:
-    v = os.getenv("REPORT_SCHEDULE", "off").strip().lower()
+    v = cfg("REPORT_SCHEDULE", "off").strip().lower()
     return v if v in ("daily", "weekly") else "off"
 
 
 def report_hour() -> int:
     try:
-        return min(23, max(0, int(os.getenv("REPORT_HOUR", "8"))))
+        return min(23, max(0, int(cfg("REPORT_HOUR") or "8")))
     except ValueError:
         return 8
 
 
 def report_tz() -> ZoneInfo:
     try:
-        return ZoneInfo(os.getenv("REPORT_TIMEZONE", "UTC").strip() or "UTC")
+        return ZoneInfo((cfg("REPORT_TIMEZONE", "UTC") or "UTC").strip() or "UTC")
     except (ZoneInfoNotFoundError, ValueError):
         logger.warning("REPORT_TIMEZONE is not a known time zone; using UTC")
         return ZoneInfo("UTC")
@@ -52,6 +53,32 @@ def _duration(seconds: Optional[float]) -> str:
         return "n/a"
     s = int(round(seconds))
     return f"{s}s" if s < 60 else f"{s // 60}m {s % 60}s"
+
+
+def sections() -> list[str]:
+    """Parts of the summary to include, in a fixed order. Empty or unset means all of them."""
+    chosen = [x.strip() for x in (cfg("REPORT_SECTIONS") or "").split(",") if x.strip()]
+    chosen = [x for x in REPORT_SECTIONS if x in chosen]
+    return chosen or list(REPORT_SECTIONS)
+
+
+def top_n() -> int:
+    try:
+        return min(5, max(1, int(cfg("REPORT_TOP_N") or "5")))
+    except ValueError:
+        return 5
+
+
+def report_channels() -> set[str]:
+    """Channels the summary goes to: the ones chosen for it, or every configured channel."""
+    chosen = {x.strip() for x in (cfg("REPORT_CHANNELS") or "").split(",") if x.strip()}
+    configured = set(notifications.configured_channels())
+    return (chosen & configured) if chosen else configured
+
+
+def report_recipients() -> list[str]:
+    own = [a.strip() for a in (cfg("REPORT_EMAIL_TO") or "").split(",") if a.strip()]
+    return own or notifications.email_recipients()
 
 
 def period_key(period: str, local_now: datetime) -> str:
@@ -82,33 +109,39 @@ async def build_report(session_factory: async_sessionmaker, period: str) -> tupl
     span = "7 days" if period == "weekly" else "24 hours"
     subject = f"Magicalsip {label} summary"
 
+    want = set(sections())
+    n = top_n()
     lines = [f"Last {span}"]
-    if o["total"] == 0:
-        lines.append("No calls were seen.")
-    else:
-        parts = [f"answered {o['answered']}", f"missed {o['missed']}"]
-        for key in ("rejected", "failed", "cancelled"):
-            if o[key]:
-                parts.append(f"{key} {o[key]}")
-        lines.append(f"Calls: {o['total']} ({', '.join(parts)})")
-        if o["answer_rate"] is not None:
-            lines.append(f"Answer rate: {o['answer_rate']}%")
-        if o["avg_talk_seconds"] is not None:
-            lines.append(f"Average talk time: {_duration(o['avg_talk_seconds'])}")
-        if o["busiest_extensions"]:
-            lines.append("Busiest: " + ", ".join(f"{e['extension']} ({e['calls']})" for e in o["busiest_extensions"]))
-        if o["most_missed_extensions"]:
-            lines.append("Most missed: " + ", ".join(f"{e['extension']} ({e['missed']})" for e in o["most_missed_extensions"]))
-        if o["recordings"]["count"]:
-            lines.append(f"Recordings: {o['recordings']['count']}")
-    counts = {sev: n for sev, n in raised}
-    total_alerts = sum(counts.values())
-    if total_alerts:
-        crit = counts.get("critical", 0)
-        lines.append(f"Alerts raised: {total_alerts}" + (f" ({crit} critical)" if crit else ""))
-    else:
-        lines.append("No alerts were raised.")
-    base = os.getenv("NOTIFY_BASE_URL", "").strip().rstrip("/")
+    if "calls" in want or "answer_rate" in want or "talk_time" in want or "busiest" in want \
+            or "most_missed" in want or "recordings" in want:
+        if o["total"] == 0:
+            lines.append("No calls were seen.")
+        else:
+            if "calls" in want:
+                parts = [f"answered {o['answered']}", f"missed {o['missed']}"]
+                for key in ("rejected", "failed", "cancelled"):
+                    if o[key]:
+                        parts.append(f"{key} {o[key]}")
+                lines.append(f"Calls: {o['total']} ({', '.join(parts)})")
+            if "answer_rate" in want and o["answer_rate"] is not None:
+                lines.append(f"Answer rate: {o['answer_rate']}%")
+            if "talk_time" in want and o["avg_talk_seconds"] is not None:
+                lines.append(f"Average talk time: {_duration(o['avg_talk_seconds'])}")
+            if "busiest" in want and o["busiest_extensions"]:
+                lines.append("Busiest: " + ", ".join(f"{e['extension']} ({e['calls']})" for e in o["busiest_extensions"][:n]))
+            if "most_missed" in want and o["most_missed_extensions"]:
+                lines.append("Most missed: " + ", ".join(f"{e['extension']} ({e['missed']})" for e in o["most_missed_extensions"][:n]))
+            if "recordings" in want and o["recordings"]["count"]:
+                lines.append(f"Recordings: {o['recordings']['count']}")
+    if "alerts" in want:
+        counts = {sev: c for sev, c in raised}
+        total_alerts = sum(counts.values())
+        if total_alerts:
+            crit = counts.get("critical", 0)
+            lines.append(f"Alerts raised: {total_alerts}" + (f" ({crit} critical)" if crit else ""))
+        else:
+            lines.append("No alerts were raised.")
+    base = cfg("NOTIFY_BASE_URL", "").strip().rstrip("/")
     if base:
         lines.append(base)
     return subject, "\n".join(lines)
@@ -116,7 +149,8 @@ async def build_report(session_factory: async_sessionmaker, period: str) -> tupl
 
 async def send_report(session_factory: async_sessionmaker, period: str) -> dict:
     """Build and send one report. Returns {configured, channels, errors} like the test send."""
-    channels = notifications.configured_channels()
+    await refresh_settings(session_factory)
+    channels = sorted(report_channels())
     if not channels:
         return {"configured": False, "channels": {}, "errors": {}}
     subject, body = await build_report(session_factory, period)
@@ -125,7 +159,9 @@ async def send_report(session_factory: async_sessionmaker, period: str) -> dict:
     payload = notifications.build_webhook_payload(note)
     if "event" in payload:                       # generic JSON webhook
         payload["event"] = "report.summary"
-    done, problems = await notifications.send_to_channels(subject, payload, body, set())
+    skip = {"webhook", "email"} - set(channels)
+    own = [a.strip() for a in (cfg("REPORT_EMAIL_TO") or "").split(",") if a.strip()]
+    done, problems = await notifications.send_to_channels(subject, payload, body, skip, own or None)
     return {"configured": True,
             "channels": {c: ("ok" if c in done else "failed") for c in channels},
             "errors": problems}
@@ -156,6 +192,7 @@ def _save_state(state: dict) -> None:
 
 async def run_due_report(session_factory: async_sessionmaker, now: Optional[datetime] = None) -> Optional[dict]:
     """Send the report if one is due. Returns the send result, or None when nothing was due."""
+    await refresh_settings(session_factory)
     period = schedule()
     local_now = (now or datetime.now(timezone.utc)).astimezone(report_tz())
     state = _load_state()

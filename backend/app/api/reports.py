@@ -16,7 +16,7 @@ async def status(user: User = Depends(require("users.manage"))):
         "schedule": reports.schedule(),
         "hour": reports.report_hour(),
         "timezone": str(reports.report_tz()),
-        "channels": notifications.configured_channels(),
+        "channels": sorted(reports.report_channels()),
     }
 
 
