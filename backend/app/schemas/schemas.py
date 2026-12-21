@@ -50,6 +50,9 @@ class CallSchema(BaseModel):
     has_audio: bool = False
     audio_codec: Optional[str] = None
     audio_duration: Optional[float] = None
+    # Estimated quality of the weakest direction. Only filled in for calls still in progress
+    # (the Live Calls page), where it is worked out from the media seen so far.
+    mos: Optional[float] = None
     created_at: Optional[datetime] = None
 
 

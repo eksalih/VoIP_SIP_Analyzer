@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../utils/api";
 import { useAuth } from "../utils/AuthContext";
-import { formatDateTime, formatDuration, shortCallId } from "../utils/format";
+import { formatDateTime, formatDuration, parseServerTime, shortCallId } from "../utils/format";
 import StatusBadge from "../components/shared/StatusBadge";
 import CaptureBanner from "../components/shared/CaptureBanner";
 import type { Call, CaptureStatus } from "../types";
@@ -14,6 +14,18 @@ function stage(c: Call): string {
   return "Dialing";
 }
 
+/** Seconds a call has lasted so far: talk time once answered, otherwise time since it started. */
+function elapsed(c: Call, now: number): number | null {
+  const from = c.answer_time ?? c.start_time;
+  if (!from) return null;
+  return Math.max(0, Math.floor((now - parseServerTime(from).getTime()) / 1000));
+}
+
+// Same lines the alerts and the call details page use
+function mosClass(mos: number): string {
+  return mos < 3.1 ? "poor" : mos < 3.6 ? "fair" : "good";
+}
+
 export default function LiveCalls({ onSelectCall }: { onSelectCall: (id: number) => void }) {
   const { can } = useAuth();
   const viewAll = can("calls.view_all");
@@ -22,6 +34,13 @@ export default function LiveCalls({ onSelectCall }: { onSelectCall: (id: number)
   const [status, setStatus] = useState<CaptureStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+
+  // Tick once a second so the timers run between the 3-second refreshes
+  useEffect(() => {
+    const t = setInterval(() => { if (!document.hidden) setNow(Date.now()); }, 1000);
+    return () => clearInterval(t);
+  }, []);
 
   const load = useCallback(async () => {
     try {
@@ -52,6 +71,14 @@ export default function LiveCalls({ onSelectCall }: { onSelectCall: (id: number)
       <td>{c.caller || "—"}</td>
       <td>{c.called || "—"}</td>
       <td>{live ? <span className="live-stage">{stage(c)}</span> : <StatusBadge status={c.status} size="sm" />}</td>
+      {live && <td className="live-time">{formatDuration(elapsed(c, now))}</td>}
+      {live && (
+        <td>
+          {c.mos !== null && c.mos !== undefined
+            ? <span className={`mos-pill ${mosClass(c.mos)}`} title="Estimated call quality, 1 to 4.5">{c.mos.toFixed(1)}</span>
+            : ""}
+        </td>
+      )}
       {!live && <td>{formatDuration(c.total_duration)}</td>}
       {!live && <td>{c.has_audio ? "🔊" : ""}</td>}
       <td style={{ opacity: 0.6 }}>{shortCallId(c.call_id)}</td>
@@ -83,7 +110,7 @@ export default function LiveCalls({ onSelectCall }: { onSelectCall: (id: number)
               <h3 className="live-heading">In progress ({active.length})</h3>
               <div className="table-wrap">
                 <table className="calls-table">
-                  <thead><tr><th>Started</th><th>From</th><th>To</th><th>State</th><th>Call-ID</th></tr></thead>
+                  <thead><tr><th>Started</th><th>From</th><th>To</th><th>State</th><th>Time</th><th>Quality</th><th>Call-ID</th></tr></thead>
                   <tbody>{rows(active, true)}</tbody>
                 </table>
               </div>

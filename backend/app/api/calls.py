@@ -2,6 +2,8 @@ import os
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, delete
+from sqlalchemy.orm import selectinload
+from app.services.quality import call_mos
 from typing import Optional
 
 from app.api.auth import require
@@ -59,9 +61,16 @@ async def list_calls(
             (Call.call_id.ilike(f"%{search}%"))
         )
 
+    live_only = bool(status) and status.upper() == "IN_PROGRESS"
+    if live_only:
+        q = q.options(selectinload(Call.rtp_streams))
     q = q.offset(skip).limit(limit)
     result = await db.execute(q)
-    return result.scalars().all()
+    calls = result.scalars().all()
+    if live_only:
+        for c in calls:
+            c.mos = call_mos(c.rtp_streams)   # plain attribute, read by CallSchema
+    return calls
 
 
 @router.delete("/clear-all")

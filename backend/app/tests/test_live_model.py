@@ -68,3 +68,20 @@ class TestLiveCallModel:
         data = (await client.get("/analytics")).json()
         assert data["total_calls"] == 1
         assert data["missed"] == 1
+
+
+class TestLiveQuality:
+    @pytest.mark.asyncio
+    async def test_in_progress_calls_carry_a_quality_score_others_do_not(self, client):
+        from app.models.rtp_stream import RTPStream
+        live = await _add_call("live-q", CallStatus.IN_PROGRESS)
+        done = await _add_call("done-q", CallStatus.ANSWERED)
+        async with AsyncSessionLocal() as session:
+            for cid in (live, done):
+                session.add(RTPStream(call_id=cid, packet_count=500, packet_loss_pct=3.0,
+                                      jitter_ms=2.0, codec="PCMU"))
+            await session.commit()
+        active = (await client.get("/calls", params={"status": "IN_PROGRESS", "source": "live"})).json()
+        assert active[0]["mos"] is not None and active[0]["mos"] < 3.1
+        everything = (await client.get("/calls")).json()
+        assert all(c["mos"] is None for c in everything)
