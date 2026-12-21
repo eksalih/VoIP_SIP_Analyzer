@@ -31,7 +31,8 @@ from sqlalchemy.orm import selectinload
 from app.capture.status import read_status
 from app.models.alert import Alert
 from app.models.call import Call, CallStatus
-from app.services.notifications import deliver_pending
+from app.services.app_settings import get as cfg
+from app.services.notifications import deliver_pending, refresh_all
 from app.services.quality import call_mos
 
 logger = logging.getLogger(__name__)
@@ -39,13 +40,13 @@ logger = logging.getLogger(__name__)
 
 def _num(name: str, default: float) -> float:
     try:
-        return float(os.getenv(name, default))
+        return float(cfg(name) or default)
     except ValueError:
         return default
 
 
 def alerts_enabled() -> bool:
-    return os.getenv("ALERTS_ENABLED", "true").strip().lower() not in ("0", "false", "no", "off")
+    return (cfg("ALERTS_ENABLED") or "true").strip().lower() not in ("0", "false", "no", "off")
 
 
 def _now() -> datetime:
@@ -142,6 +143,10 @@ async def alerts_loop(session_factory: async_sessionmaker, interval_seconds: flo
     """Evaluate now and then every interval. Each stage is isolated: one failing never skips the others."""
     stages = (("call rules", evaluate_calls), ("capture health", evaluate_capture), ("notifications", deliver_pending))
     while True:
+        await refresh_all(session_factory)           # settings can be changed in the app at any time
+        if not alerts_enabled():
+            await asyncio.sleep(interval_seconds)
+            continue
         for name, stage in stages:
             try:
                 await stage(session_factory)

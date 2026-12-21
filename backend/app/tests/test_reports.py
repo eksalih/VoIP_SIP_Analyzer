@@ -11,6 +11,7 @@ from app.main import app
 from app.models.alert import Alert
 from app.models.call import Call, CallStatus
 from app.models.user import User
+from app.services import channels
 from app.services import notifications as n
 from app.services import reports
 from app.services.security import create_token, hash_password
@@ -26,8 +27,7 @@ def _now():
 async def setup(tmp_path, monkeypatch):
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
     monkeypatch.setenv("AUTH_SECRET", "t")
-    for k in ("REPORT_SCHEDULE", "REPORT_HOUR", "REPORT_TIMEZONE", "NOTIFY_WEBHOOK_URL", "NOTIFY_SMTP_HOST",
-              "NOTIFY_EMAIL_TO", "NOTIFY_BASE_URL"):
+    for k in ("REPORT_SCHEDULE", "REPORT_HOUR", "REPORT_TIMEZONE", "NOTIFY_BASE_URL"):
         monkeypatch.delenv(k, raising=False)
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
@@ -93,16 +93,17 @@ class TestDue:
         assert reports.report_hour() == 8 and str(reports.report_tz()) == "UTC" and reports.schedule() == "off"
 
 
-@pytest.fixture
-def webhook(monkeypatch):
+@pytest_asyncio.fixture
+async def webhook(monkeypatch):
     sent = []
-    monkeypatch.setenv("NOTIFY_WEBHOOK_URL", "https://hooks.example/x")
     monkeypatch.setenv("REPORT_SCHEDULE", "daily")
     monkeypatch.setenv("REPORT_HOUR", "8")
 
-    async def post(payload):
+    async def post(url, payload):
         sent.append(payload)
     monkeypatch.setattr(n, "_post_webhook", post)
+    async with AsyncSessionLocal() as db:
+        await channels.create(db, {"type": "webhook", "name": "Ops hook", "config": {"url": "https://hooks.example/x"}}, "root")
     return sent
 
 
@@ -110,7 +111,7 @@ class TestSchedule:
     @pytest.mark.asyncio
     async def test_sent_once_per_day(self, webhook):
         mon = datetime(2026, 12, 21, 9, 0, tzinfo=timezone.utc)
-        assert (await reports.run_due_report(AsyncSessionLocal, mon))["channels"] == {"webhook": "ok"}
+        assert (await reports.run_due_report(AsyncSessionLocal, mon))["channels"] == {"Ops hook": "ok"}
         assert await reports.run_due_report(AsyncSessionLocal, mon + timedelta(hours=3)) is None
         assert len(webhook) == 1 and webhook[0]["event"] == "report.summary"
         # next day it is due again
@@ -119,11 +120,11 @@ class TestSchedule:
 
     @pytest.mark.asyncio
     async def test_failure_retries_every_15_minutes_then_gives_up(self, monkeypatch, webhook):
-        async def boom(payload):
+        async def boom(url, payload):
             raise RuntimeError("down")
         monkeypatch.setattr(n, "_post_webhook", boom)
         t = datetime(2026, 12, 21, 9, 0, tzinfo=timezone.utc)
-        assert (await reports.run_due_report(AsyncSessionLocal, t))["channels"] == {"webhook": "failed"}
+        assert (await reports.run_due_report(AsyncSessionLocal, t))["channels"] == {"Ops hook": "failed"}
         assert await reports.run_due_report(AsyncSessionLocal, t + timedelta(minutes=5)) is None   # too soon
         await reports.run_due_report(AsyncSessionLocal, t + timedelta(minutes=16))
         await reports.run_due_report(AsyncSessionLocal, t + timedelta(minutes=32))                 # 3rd and last try

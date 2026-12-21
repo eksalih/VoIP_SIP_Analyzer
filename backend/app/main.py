@@ -5,9 +5,9 @@ import os
 from contextlib import asynccontextmanager
 
 from app.db.database import init_db, AsyncSessionLocal
-from app.services import app_settings
+from app.services.notifications import refresh_all
 from app.services.reports import reports_loop, schedule as report_schedule
-from app.services.alerts import alerts_enabled, alerts_interval, alerts_loop
+from app.services.alerts import alerts_interval, alerts_loop
 from app.services.retention import retention_loop
 from app.api import calls, analytics, upload, health, replay, capture_files, export, auth, users, capture, overview, alerts, notifications, reports, settings as settings_api
 
@@ -16,15 +16,11 @@ from app.api import calls, analytics, upload, health, replay, capture_files, exp
 async def lifespan(app: FastAPI):
     await init_db()
     await auth.bootstrap_admin(AsyncSessionLocal)
-    await app_settings.refresh(AsyncSessionLocal)
+    await refresh_all(AsyncSessionLocal)
     task = asyncio.create_task(
         retention_loop(AsyncSessionLocal, float(os.getenv("RETENTION_INTERVAL_SECONDS", 3600)))
     )
-    alert_task = None
-    if alerts_enabled():
-        alert_task = asyncio.create_task(
-            alerts_loop(AsyncSessionLocal, alerts_interval())
-        )
+    alert_task = asyncio.create_task(alerts_loop(AsyncSessionLocal, alerts_interval()))   # checks the on/off switch itself
     report_task = None
     if report_schedule() != "off":
         report_task = asyncio.create_task(reports_loop(AsyncSessionLocal, 60))

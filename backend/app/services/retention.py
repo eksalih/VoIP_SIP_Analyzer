@@ -19,6 +19,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.models.call import Call, CallStatus
+from app.services.app_settings import get as cfg, refresh as refresh_settings
 from app.services.audio_storage import remove_audio_files, resolve_audio_path
 
 logger = logging.getLogger(__name__)
@@ -38,7 +39,7 @@ class RetentionResult:
 def retention_settings() -> tuple[int, float]:
     def num(name, default):
         try:
-            return float(os.getenv(name, default))
+            return float(cfg(name) or default)
         except ValueError:
             logger.warning(f"Invalid {name}; using {default}")
             return float(default)
@@ -114,6 +115,7 @@ async def retention_loop(session_factory: async_sessionmaker, interval_seconds: 
     """Run retention now and then every `interval_seconds`; a failure never stops the loop."""
     while True:
         try:
+            await refresh_settings(session_factory)       # retention limits can be changed in the app
             await run_retention(session_factory)
         except asyncio.CancelledError:
             raise

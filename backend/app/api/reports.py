@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.auth import require
 from app.db.database import AsyncSessionLocal, get_db
 from app.models.user import User
-from app.services import audit, notifications, reports
+from app.services import audit, channels, reports
 
 router = APIRouter()
 
@@ -16,7 +16,7 @@ async def status(user: User = Depends(require("users.manage"))):
         "schedule": reports.schedule(),
         "hour": reports.report_hour(),
         "timezone": str(reports.report_tz()),
-        "channels": sorted(reports.report_channels()),
+        "channels": [c.name for c in channels.active("summary")],
     }
 
 

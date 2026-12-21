@@ -24,7 +24,7 @@ def _default_admin(request):
 @pytest.fixture(autouse=True)
 def _no_saved_settings():
     """Settings saved in the app are cached in memory; start every test without them."""
-    from app.services import app_settings
-    app_settings.clear_cache()
+    from app.services import app_settings, channels
+    app_settings.clear_cache(); channels.clear_cache()
     yield
-    app_settings.clear_cache()
+    app_settings.clear_cache(); channels.clear_cache()

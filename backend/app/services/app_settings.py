@@ -28,41 +28,31 @@ from app.services.security import _secret
 logger = logging.getLogger(__name__)
 
 REPORT_SECTIONS = ("calls", "answer_rate", "talk_time", "busiest", "most_missed", "recordings", "alerts")
-_EMAIL = re.compile(r"^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$")
 
 
 @dataclass(frozen=True)
 class Spec:
-    kind: str                       # text | bool | int | choice | url | emails | timezone | sections | channels
+    kind: str                       # text | bool | int | float | choice | url | timezone | sections
     secret: bool = False
     choices: tuple = ()
-    low: int = 0
-    high: int = 0
+    low: float = 0
+    high: float = 0
     max_len: int = 300
 
 
 SPECS: dict[str, Spec] = {
-    # where alerts go
-    "NOTIFY_WEBHOOK_URL": Spec("url", secret=True, max_len=500),
-    "NOTIFY_WEBHOOK_FORMAT": Spec("choice", choices=("generic", "slack", "teams")),
-    "NOTIFY_MIN_SEVERITY": Spec("choice", choices=("warning", "critical")),
-    "NOTIFY_BASE_URL": Spec("url"),
-    # email
-    "NOTIFY_SMTP_HOST": Spec("text", max_len=255),
-    "NOTIFY_SMTP_PORT": Spec("int", low=1, high=65535),
-    "NOTIFY_SMTP_USER": Spec("text", max_len=255),
-    "NOTIFY_SMTP_PASSWORD": Spec("text", secret=True, max_len=500),
-    "NOTIFY_SMTP_STARTTLS": Spec("bool"),
-    "NOTIFY_SMTP_SSL": Spec("bool"),
-    "NOTIFY_SMTP_ALLOW_PLAINTEXT": Spec("bool"),
-    "NOTIFY_EMAIL_FROM": Spec("text", max_len=255),
-    "NOTIFY_EMAIL_TO": Spec("emails"),
-    # scheduled summary: when, where, and what it contains
+    # general
+    "NOTIFY_BASE_URL": Spec("url"),                       # link back to Magicalsip added to messages
+    "ALERTS_ENABLED": Spec("bool"),
+    "ALERT_MOS_WARN": Spec("float", low=1, high=4.5),
+    "ALERT_MOS_CRIT": Spec("float", low=1, high=4.5),
+    "ALERT_ONE_WAY_MIN_SECONDS": Spec("int", low=1, high=300),
+    "RECORDINGS_RETENTION_DAYS": Spec("int", low=0, high=3650),
+    "RECORDINGS_MAX_GB": Spec("int", low=0, high=100000),
+    # scheduled summary: when and what it contains (where it goes is chosen per notification method)
     "REPORT_SCHEDULE": Spec("choice", choices=("off", "daily", "weekly")),
     "REPORT_HOUR": Spec("int", low=0, high=23),
     "REPORT_TIMEZONE": Spec("timezone"),
-    "REPORT_CHANNELS": Spec("channels"),
-    "REPORT_EMAIL_TO": Spec("emails"),
     "REPORT_SECTIONS": Spec("sections"),
     "REPORT_TOP_N": Spec("int", low=1, high=5),
 }
@@ -143,7 +133,7 @@ def _normalise(name: str, spec: Spec, raw) -> str:
         text = ""
     else:
         text = str(raw).strip()
-    if len(text) > spec.max_len and spec.kind not in ("emails", "sections"):
+    if len(text) > spec.max_len and spec.kind != "sections":
         raise SettingsError(f"{name} is too long")
     if "\r" in text or "\n" in text:
         raise SettingsError(f"{name} must be on one line")
@@ -162,6 +152,14 @@ def _normalise(name: str, spec: Spec, raw) -> str:
         if not spec.low <= n <= spec.high:
             raise SettingsError(f"{name} must be between {spec.low} and {spec.high}")
         return str(n)
+    if k == "float":
+        try:
+            x = float(text)
+        except ValueError:
+            raise SettingsError(f"{name} must be a number")
+        if not spec.low <= x <= spec.high:
+            raise SettingsError(f"{name} must be between {spec.low:g} and {spec.high:g}")
+        return f"{x:g}"
     if k == "choice":
         if text.lower() not in spec.choices:
             raise SettingsError(f"{name} must be one of: {', '.join(spec.choices)}")
@@ -170,11 +168,6 @@ def _normalise(name: str, spec: Spec, raw) -> str:
         if not re.match(r"^https?://[^\s/]+", text, re.I):
             raise SettingsError(f"{name} must be a web address starting with http:// or https://")
         return text
-    if k == "emails":
-        items = [a.strip() for a in text.replace(";", ",").split(",") if a.strip()]
-        if len(items) > 20 or not all(_EMAIL.match(a) for a in items):
-            raise SettingsError(f"{name} must be up to 20 email addresses separated by commas")
-        return ", ".join(items)
     if k == "timezone":
         try:
             ZoneInfo(text)
@@ -187,11 +180,6 @@ def _normalise(name: str, spec: Spec, raw) -> str:
         if bad:
             raise SettingsError(f"{name} has unknown parts: {', '.join(bad)}")
         return ",".join(a for a in REPORT_SECTIONS if a in items)      # fixed order, no duplicates
-    if k == "channels":
-        items = [a.strip() for a in text.split(",") if a.strip()]
-        if any(a not in ("webhook", "email") for a in items):
-            raise SettingsError(f"{name} must list webhook and/or email")
-        return ",".join(a for a in ("webhook", "email") if a in items)
     return text
 
 

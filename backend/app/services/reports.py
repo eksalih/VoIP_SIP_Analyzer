@@ -19,8 +19,8 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.api.overview import compute_overview
 from app.models.alert import Alert
-from app.services import notifications
-from app.services.app_settings import REPORT_SECTIONS, get as cfg, refresh as refresh_settings
+from app.services import channels, notifications
+from app.services.app_settings import REPORT_SECTIONS, get as cfg
 
 logger = logging.getLogger(__name__)
 
@@ -67,18 +67,6 @@ def top_n() -> int:
         return min(5, max(1, int(cfg("REPORT_TOP_N") or "5")))
     except ValueError:
         return 5
-
-
-def report_channels() -> set[str]:
-    """Channels the summary goes to: the ones chosen for it, or every configured channel."""
-    chosen = {x.strip() for x in (cfg("REPORT_CHANNELS") or "").split(",") if x.strip()}
-    configured = set(notifications.configured_channels())
-    return (chosen & configured) if chosen else configured
-
-
-def report_recipients() -> list[str]:
-    own = [a.strip() for a in (cfg("REPORT_EMAIL_TO") or "").split(",") if a.strip()]
-    return own or notifications.email_recipients()
 
 
 def period_key(period: str, local_now: datetime) -> str:
@@ -148,22 +136,25 @@ async def build_report(session_factory: async_sessionmaker, period: str) -> tupl
 
 
 async def send_report(session_factory: async_sessionmaker, period: str) -> dict:
-    """Build and send one report. Returns {configured, channels, errors} like the test send."""
-    await refresh_settings(session_factory)
-    channels = sorted(report_channels())
-    if not channels:
+    """Build and send one report to every method set to receive it.
+    Returns {configured, channels: {name: ok|failed}, errors: {name: message}}."""
+    await notifications.refresh_all(session_factory)
+    targets = channels.active("summary")
+    if not targets:
         return {"configured": False, "channels": {}, "errors": {}}
     subject, body = await build_report(session_factory, period)
     note = Alert(id=0, kind="report", severity="info", title=subject, detail=body,
-                  created_at=datetime.now(timezone.utc).replace(tzinfo=None))
-    payload = notifications.build_webhook_payload(note)
-    if "event" in payload:                       # generic JSON webhook
-        payload["event"] = "report.summary"
-    skip = {"webhook", "email"} - set(channels)
-    own = [a.strip() for a in (cfg("REPORT_EMAIL_TO") or "").split(",") if a.strip()]
-    done, problems = await notifications.send_to_channels(subject, payload, body, skip, own or None)
+                 created_at=datetime.now(timezone.utc).replace(tzinfo=None))
+
+    def payload(fmt: str) -> dict:
+        p = notifications.build_webhook_payload(note, fmt=fmt)
+        if "event" in p:                         # generic JSON webhook
+            p["event"] = "report.summary"
+        return p
+
+    done, problems = await notifications.send_to_channels(subject, body, payload, targets, set())
     return {"configured": True,
-            "channels": {c: ("ok" if c in done else "failed") for c in channels},
+            "channels": {c.name: ("ok" if c.key in done else "failed") for c in targets},
             "errors": problems}
 
 
@@ -192,7 +183,7 @@ def _save_state(state: dict) -> None:
 
 async def run_due_report(session_factory: async_sessionmaker, now: Optional[datetime] = None) -> Optional[dict]:
     """Send the report if one is due. Returns the send result, or None when nothing was due."""
-    await refresh_settings(session_factory)
+    await notifications.refresh_all(session_factory)
     period = schedule()
     local_now = (now or datetime.now(timezone.utc)).astimezone(report_tz())
     state = _load_state()

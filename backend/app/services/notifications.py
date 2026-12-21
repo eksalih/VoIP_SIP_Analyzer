@@ -1,22 +1,13 @@
 """
-Alert notifications (beta): webhook (Slack, Microsoft Teams or generic JSON) and email.
+Alert notifications (beta): email, Slack, Microsoft Teams and generic JSON webhooks.
 
-Configured in the app (Settings), or by environment variables as a fallback. The webhook address and mail
-password are stored encrypted. Delivery is retried from the alert loop, with a growing pause between attempts,
-until every configured channel has succeeded or NOTIFY_MAX_ATTEMPTS is reached. A channel
-that already delivered is not sent again on a retry. Giving up is logged as an error and
-stays visible on the alert (notify_error).
-
-  NOTIFY_WEBHOOK_URL         incoming-webhook URL (treated as a secret, never logged)
-  NOTIFY_WEBHOOK_FORMAT      slack | teams | generic            (default generic)
-  NOTIFY_SMTP_HOST / _PORT   SMTP server                        (port default 587)
-  NOTIFY_SMTP_USER / _PASSWORD
-  NOTIFY_SMTP_STARTTLS       true (default) | false;  NOTIFY_SMTP_SSL=true for implicit TLS (port 465)
-  NOTIFY_SMTP_ALLOW_PLAINTEXT  true only if you must log in without encryption (default false)
-  NOTIFY_EMAIL_FROM / NOTIFY_EMAIL_TO   (TO is a comma-separated list)
-  NOTIFY_MIN_SEVERITY        warning (default) | critical
-  NOTIFY_MAX_ATTEMPTS        default 5
-  NOTIFY_BASE_URL            optional, e.g. https://magicalsip.example.com, adds a link to messages
+An admin sets up any number of notification methods in Settings (see services/channels.py);
+each one chooses whether it receives alerts, the scheduled summary or both, and from which
+alert level. The webhook address and mail password are stored encrypted. Delivery is retried
+from the alert loop, with a growing pause between attempts, until every method that should
+hear an alert has succeeded or NOTIFY_MAX_ATTEMPTS is reached. A method that already
+delivered is not sent again on a retry. Giving up is logged as an error and stays visible on
+the alert (notify_error).
 """
 import asyncio
 import logging
@@ -34,7 +25,9 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.models.alert import Alert
+from app.services import channels as ch
 from app.services.app_settings import get as cfg, refresh as refresh_settings
+from app.services.channels import Channel
 
 logger = logging.getLogger(__name__)
 # httpx logs every request line at INFO, and the request line is the (secret) webhook URL
@@ -60,29 +53,10 @@ def _int(name: str, default: int) -> int:
         return default
 
 
-def webhook_configured() -> bool:
-    return bool(cfg("NOTIFY_WEBHOOK_URL", "").strip())
-
-
-def webhook_format() -> str:
-    return cfg("NOTIFY_WEBHOOK_FORMAT", "generic").strip().lower()
-
-
-def email_recipients() -> list[str]:
-    return [a.strip() for a in cfg("NOTIFY_EMAIL_TO", "").split(",") if a.strip()]
-
-
-def email_configured() -> bool:
-    return bool(cfg("NOTIFY_SMTP_HOST", "").strip() and email_recipients())
-
-
-def configured_channels() -> list[str]:
-    return [c for c, on in (("webhook", webhook_configured()), ("email", email_configured())) if on]
-
-
-def min_severity() -> str:
-    v = cfg("NOTIFY_MIN_SEVERITY", "warning").strip().lower()
-    return v if v in SEVERITY_RANK else "warning"
+async def refresh_all(session_factory: async_sessionmaker) -> None:
+    """Reload everything an admin can change in Settings (general values and notification methods)."""
+    await refresh_settings(session_factory)
+    await ch.refresh(session_factory)
 
 
 def _now() -> datetime:
@@ -120,7 +94,7 @@ def build_text(alert: Alert, resolved: bool = False) -> tuple[str, str]:
 
 
 def build_webhook_payload(alert: Alert, resolved: bool = False, fmt: Optional[str] = None) -> dict:
-    fmt = (fmt or webhook_format()).strip().lower()
+    fmt = (fmt or "generic").strip().lower()
     subject, body = build_text(alert, resolved)
     if fmt == "slack":
         return {"text": f"*{_slack_escape(subject)}*\n{_slack_escape(body)}"}
@@ -153,44 +127,41 @@ def build_webhook_payload(alert: Alert, resolved: bool = False, fmt: Optional[st
 
 # ── channels (module-level so tests can replace them) ──────────────────────────
 
-async def _post_webhook(payload: dict) -> None:
+async def _post_webhook(url: str, payload: dict) -> None:
     # No redirects: a webhook URL that bounces elsewhere is a misconfiguration, not something to follow.
     async with httpx.AsyncClient(timeout=10, follow_redirects=False) as client:
-        r = await client.post(cfg("NOTIFY_WEBHOOK_URL").strip(), json=payload)
-    if r.status_code >= 300:
-        raise RuntimeError(f"the server answered HTTP {r.status_code}")
+        r = await client.post(url, json=payload)
+        if r.status_code >= 400:
+            raise RuntimeError(f"the server answered HTTP {r.status_code}")
 
 
-def _send_email_sync(subject: str, body: str, recipients: Optional[list] = None) -> int:
+def _send_email_sync(c: dict, subject: str, body: str) -> int:
     """Send the message. Returns how many recipients the server refused (0 = all accepted)."""
-    host = cfg("NOTIFY_SMTP_HOST").strip()
-    implicit_tls = _flag("NOTIFY_SMTP_SSL", False)
-    starttls = _flag("NOTIFY_SMTP_STARTTLS", True)
-    port = _int("NOTIFY_SMTP_PORT", 465 if implicit_tls else 587)
-    user = cfg("NOTIFY_SMTP_USER", "").strip()
-    sender = cfg("NOTIFY_EMAIL_FROM", "").strip() or user or "magicalsip@localhost"
-
-    if user and not (implicit_tls or starttls) and not _flag("NOTIFY_SMTP_ALLOW_PLAINTEXT", False):
-        raise RuntimeError("email login refused: the connection is not encrypted "
-                           "(enable NOTIFY_SMTP_STARTTLS or NOTIFY_SMTP_SSL)")
+    host = c["host"].strip()
+    security = c.get("security", "starttls")
+    implicit_tls, starttls = security == "ssl", security == "starttls"
+    port = int(c.get("port") or (465 if implicit_tls else 587))
+    user = (c.get("user") or "").strip()
+    sender = (c.get("from") or "").strip() or user or "magicalsip@localhost"
+    recipients = [a.strip() for a in c["to"].split(",") if a.strip()]
 
     msg = EmailMessage()
-    msg["Subject"], msg["From"], msg["To"] = _one_line(subject), sender, ", ".join(recipients or email_recipients())
+    msg["Subject"], msg["From"], msg["To"] = _one_line(subject), sender, ", ".join(recipients)
     msg.set_content(body)
 
     ctx = ssl.create_default_context()
     smtp = smtplib.SMTP_SSL(host, port, timeout=15, context=ctx) if implicit_tls else smtplib.SMTP(host, port, timeout=15)
     with smtp:
-        if not implicit_tls and starttls:
+        if starttls:
             smtp.starttls(context=ctx)
         if user:
-            smtp.login(user, cfg("NOTIFY_SMTP_PASSWORD", ""))
+            smtp.login(user, c.get("password", ""))
         refused = smtp.send_message(msg)       # {recipient: error} for the ones the server rejected
     return len(refused)
 
 
-async def _send_email(subject: str, body: str, recipients: Optional[list] = None) -> int:
-    return await asyncio.to_thread(_send_email_sync, subject, body, recipients)
+async def _send_email(c: dict, subject: str, body: str) -> int:
+    return await asyncio.to_thread(_send_email_sync, c, subject, body)
 
 
 def _safe_error(exc: Exception) -> str:
@@ -212,44 +183,41 @@ def _safe_error(exc: Exception) -> str:
 
 # ── delivery ────────────────────────────────────────────────────────────────────
 
-async def send_to_channels(subject: str, payload: dict, body: str,
-                           skip: set[str], recipients: Optional[list] = None) -> tuple[set[str], dict[str, str]]:
-    """Try every configured channel not in `skip`. Returns (channels that delivered, problems by channel).
-    A channel can be delivered and still report a problem (some email recipients were refused)."""
+async def send_to_channels(subject: str, body: str, build_payload, targets: list[Channel],
+                           skip: set[str]) -> tuple[set[str], dict[str, str]]:
+    """
+    Try every target not in `skip`. `build_payload(format)` gives the JSON for webhook-type methods.
+    Returns (keys of the methods that delivered, problems by method name). A method can be delivered
+    and still report a problem (some email recipients were refused).
+    """
     done: set[str] = set()
     problems: dict[str, str] = {}
-    if webhook_configured() and "webhook" not in skip:
+    for c in targets:
+        if c.key in skip:
+            continue
         try:
-            await _post_webhook(payload)
-            done.add("webhook")
+            if c.type == "email":
+                refused = await _send_email(c.config, subject, body)
+                if refused:
+                    total = len([a for a in c.config["to"].split(",") if a.strip()])
+                    problems[c.name] = f"the mail server refused {refused} of {total} recipients"
+            else:
+                fmt = "generic" if c.type == "webhook" else c.type
+                await _post_webhook(c.config["url"], build_payload(fmt))
+            done.add(c.key)
         except Exception as e:
-            problems["webhook"] = _safe_error(e)
-    if email_configured() and "email" not in skip:
-        try:
-            to = recipients or email_recipients()
-            refused = await _send_email(subject, body, recipients) if recipients else await _send_email(subject, body)
-            done.add("email")
-            if refused:
-                problems["email"] = f"the mail server refused {refused} of {len(to)} recipients"
-        except Exception as e:
-            problems["email"] = _safe_error(e)
+            problems[c.name] = _safe_error(e)
     return done, problems
 
 
-async def send_test() -> dict:
-    """Send a test message to every configured channel; one result per channel."""
-    channels = configured_channels()
-    if not channels:
-        return {"configured": False, "channels": {}, "errors": {}}
+async def send_test(channel: Channel) -> dict:
+    """Send a test message through one method. Returns {ok, error}."""
     probe = Alert(id=0, kind="test", severity="warning", title="Magicalsip test notification",
                   detail="If you can read this, notifications are working.", created_at=_now())
     subject, body = build_text(probe)
-    done, problems = await send_to_channels(subject, build_webhook_payload(probe), body, set())
-    return {
-        "configured": True,
-        "channels": {c: ("ok" if c in done else "failed") for c in channels},
-        "errors": problems,
-    }
+    done, problems = await send_to_channels(
+        subject, body, lambda fmt: build_webhook_payload(probe, fmt=fmt), [channel], set())
+    return {"ok": channel.key in done, "error": problems.get(channel.name)}
 
 
 def _due(attempts: int, last: Optional[datetime]) -> bool:
@@ -260,12 +228,11 @@ def _due(attempts: int, last: Optional[datetime]) -> bool:
 
 async def deliver_pending(session_factory: async_sessionmaker) -> int:
     """Send new alerts (and 'recovered' notes) that have not been delivered yet. Returns alerts delivered."""
-    await refresh_settings(session_factory)          # pick up changes made in Settings
-    channels = set(configured_channels())
+    await refresh_all(session_factory)          # pick up changes made in Settings
+    channels = ch.active("alerts")
     if not channels:
         return 0
     max_attempts = _int("NOTIFY_MAX_ATTEMPTS", 5)
-    floor = SEVERITY_RANK[min_severity()]
     recent = _now() - timedelta(hours=24)       # never notify about something long past
     started = time.monotonic()
     delivered = 0
@@ -292,7 +259,7 @@ async def deliver_pending(session_factory: async_sessionmaker) -> int:
                 a = await db.get(Alert, alert_id)
                 if a is None:
                     continue
-                attempted, ok = await _deliver_one(db, a, channels, floor, max_attempts)
+                attempted, ok = await _deliver_one(db, a, channels, max_attempts)
                 delivered += ok
                 handled += attempted
                 await db.commit()
@@ -304,10 +271,16 @@ async def deliver_pending(session_factory: async_sessionmaker) -> int:
     return delivered
 
 
-async def _deliver_one(db, a: Alert, channels: set[str], floor: int, max_attempts: int) -> tuple[bool, bool]:
-    """Handle one alert. Returns (a send was attempted, something reached at least one channel)."""
+def _hears(c: Channel, severity: str) -> bool:
+    return SEVERITY_RANK.get(severity, 1) >= SEVERITY_RANK.get(c.min_severity, 1)
+
+
+async def _deliver_one(db, a: Alert, channels: list[Channel], max_attempts: int) -> tuple[bool, bool]:
+    """Handle one alert. Returns (a send was attempted, something reached at least one method)."""
+    names = {c.key: c.name for c in channels}
     if a.notified_at is None:                                         # the alert itself
-        if SEVERITY_RANK.get(a.severity, 1) < floor:                   # below the threshold: nothing to send, ever
+        targets = [c for c in channels if _hears(c, a.severity)]
+        if not targets:                                               # below every method's level: nothing to send
             a.notified_at, a.notified_channels = _now(), ""
             if a.resolved_at is not None:
                 a.resolved_notified_at = _now()
@@ -316,12 +289,12 @@ async def _deliver_one(db, a: Alert, channels: set[str], floor: int, max_attempt
             return False, False
         skip = set(filter(None, (a.notified_channels or "").split(",")))
         subject, body = build_text(a)
-        done, problems = await send_to_channels(subject, build_webhook_payload(a), body, skip)
+        done, problems = await send_to_channels(subject, body, lambda fmt: build_webhook_payload(a, fmt=fmt), targets, skip)
         a.notified_channels = ",".join(sorted(skip | done))
         a.notify_attempts = (a.notify_attempts or 0) + 1
         a.notify_last_attempt = _now()
         a.notify_error = "; ".join(f"{c}: {m}" for c, m in problems.items())[:300] or None
-        if channels <= (skip | done):
+        if {c.key for c in targets} <= (skip | done):
             a.notified_at = _now()
         elif a.notify_attempts >= max_attempts:
             logger.error("Giving up on notifying alert %s after %s attempts: %s",
@@ -331,20 +304,25 @@ async def _deliver_one(db, a: Alert, channels: set[str], floor: int, max_attempt
                            a.id, a.notify_attempts, max_attempts, a.notify_error)
         return True, bool(done)
 
-    # The alert was announced earlier and has since cleared: say so on every channel that heard it
+    # The alert was announced earlier and has since cleared: say so on every method that heard it
     if not a.notified_channels:                                        # never announced, nothing to retract
         a.resolved_notified_at = _now()
         return False, False
     if not _due(a.resolved_attempts or 0, a.notify_last_attempt):
         return False, False
     skip = set(filter(None, (a.resolved_notified_channels or "").split(",")))
-    heard = set(a.notified_channels.split(",")) & channels
+    heard_keys = set(a.notified_channels.split(",")) & set(names)
+    targets = [c for c in channels if c.key in heard_keys]
+    if not targets:                                                    # every method that heard it is gone
+        a.resolved_notified_at = _now()
+        return False, False
     subject, body = build_text(a, resolved=True)
-    done, problems = await send_to_channels(subject, build_webhook_payload(a, resolved=True), body, skip | (channels - heard))
+    done, problems = await send_to_channels(
+        subject, body, lambda fmt: build_webhook_payload(a, resolved=True, fmt=fmt), targets, skip)
     a.resolved_notified_channels = ",".join(sorted(skip | done))
     a.resolved_attempts = (a.resolved_attempts or 0) + 1
     a.notify_last_attempt = _now()
-    if heard <= (skip | done):
+    if heard_keys <= (skip | done):
         a.resolved_notified_at = _now()
     elif problems:
         logger.warning("Alert %s recovery notice not fully delivered (attempt %s/%s): %s",
