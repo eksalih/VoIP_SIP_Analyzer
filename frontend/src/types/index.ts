@@ -203,4 +203,6 @@ export interface NotificationStatus {
   email_recipients: number;
   min_severity: string;
 }
+export interface ReportStatus { schedule: "off" | "daily" | "weekly"; hour: number; timezone: string; channels: string[]; }
+export interface ReportPreview { subject: string; body: string; }
 export interface NotificationTestResult { configured: boolean; channels: Record<string, "ok" | "failed">; errors: Record<string, string>; }

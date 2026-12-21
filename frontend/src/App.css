@@ -1222,3 +1222,11 @@ body {
   .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
   .calls-table { min-width: 560px; }
 }
+
+/* ── Scheduled summary ───────────────────────────────────── */
+.report-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.report-preview {
+  margin-top: 12px; padding: 12px 14px; background: var(--surface2); border: 1px solid var(--border);
+  border-radius: 6px; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; font-family: inherit;
+}
+@media (max-width: 767.98px) { .notify-panel { flex-direction: column; align-items: stretch; } }

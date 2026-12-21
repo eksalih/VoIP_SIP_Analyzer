@@ -5,9 +5,10 @@ import os
 from contextlib import asynccontextmanager
 
 from app.db.database import init_db, AsyncSessionLocal
+from app.services.reports import reports_loop, schedule as report_schedule
 from app.services.alerts import alerts_enabled, alerts_interval, alerts_loop
 from app.services.retention import retention_loop
-from app.api import calls, analytics, upload, health, replay, capture_files, export, auth, users, capture, overview, alerts, notifications
+from app.api import calls, analytics, upload, health, replay, capture_files, export, auth, users, capture, overview, alerts, notifications, reports
 
 
 @asynccontextmanager
@@ -22,14 +23,17 @@ async def lifespan(app: FastAPI):
         alert_task = asyncio.create_task(
             alerts_loop(AsyncSessionLocal, alerts_interval())
         )
+    report_task = None
+    if report_schedule() != "off":
+        report_task = asyncio.create_task(reports_loop(AsyncSessionLocal, 60))
     try:
         yield
     finally:
-        for t in (task, alert_task):
+        for t in (task, alert_task, report_task):
             if t:
                 t.cancel()
         # wait for them to stop so a send or write is not cut off mid-way
-        await asyncio.gather(*(t for t in (task, alert_task) if t), return_exceptions=True)
+        await asyncio.gather(*(t for t in (task, alert_task, report_task) if t), return_exceptions=True)
 
 
 app = FastAPI(
@@ -57,6 +61,7 @@ app.include_router(upload.router, prefix="/upload-pcap", tags=["Upload"],
                    dependencies=[Depends(auth.require("analysis.use"))])
 app.include_router(notifications.router, prefix="/notifications", tags=["Notifications"])
 app.include_router(alerts.router, prefix="/alerts", tags=["Alerts"])
+app.include_router(reports.router, prefix="/reports", tags=["Reports"])
 app.include_router(overview.router, prefix="/overview", tags=["Overview"])
 app.include_router(calls.router, prefix="/calls", tags=["Calls"])
 app.include_router(capture_files.router, prefix="/capture-files", tags=["Capture Files"],

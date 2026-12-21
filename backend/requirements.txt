@@ -19,6 +19,9 @@ reportlab==5.1.1
 # Lossless FLAC compression of call recordings (wheel bundles libsndfile; WAV is the fallback)
 soundfile>=0.12,<1
 
+# Time zone data for REPORT_TIMEZONE (slim Docker images ship none)
+tzdata
+
 pytest==9.2.0
 pytest-asyncio==1.5.0
 httpx==0.28.1

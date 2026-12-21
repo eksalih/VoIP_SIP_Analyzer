@@ -11,6 +11,7 @@ import logging
 import os
 from collections import Counter
 from datetime import datetime, timedelta, timezone
+from typing import Optional
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
@@ -59,6 +60,15 @@ async def overview(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require("calls.view_all", "calls.view_own")),
 ):
+    return await compute_overview(db, user, hours)
+
+
+async def compute_overview(db: AsyncSession, user: Optional[User], hours: int, *, hourly: bool = True) -> dict:
+    """
+    Numbers for the window ending now. `user` limits them to what that person may see;
+    None means every call (used by scheduled reports). `hourly=False` skips the per-hour
+    buckets, which a long window does not need.
+    """
     now = _utc_now()
     since = now - timedelta(hours=hours)
 
@@ -66,12 +76,12 @@ async def overview(
         Call.status, Call.start_time, Call.caller, Call.called,
         Call.talk_duration, Call.audio_path,
     ).where(Call.start_time >= since, Call.start_time <= now + timedelta(minutes=5))
-    scope = call_scope(user)
+    scope = None if user is None else call_scope(user)
     if scope is not None:
         q = q.where(scope)
     rows = (await db.execute(q)).all()
 
-    view_all = has_permission(user, "calls.view_all")
+    view_all = user is None or has_permission(user, "calls.view_all")
     own = set(user.extension_list) if not view_all else None
 
     by_status: Counter = Counter()
@@ -105,11 +115,11 @@ async def overview(
 
     # One bucket per hour in the window (oldest first), including quiet hours.
     first = since.replace(minute=0, second=0, microsecond=0)
-    hourly = []
-    for i in range(hours + 1):
+    hourly_rows = []
+    for i in range(hours + 1 if hourly else 0):
         h = first + timedelta(hours=i)
         c = per_hour.get(h, Counter())
-        hourly.append({
+        hourly_rows.append({
             "hour": h.isoformat(),
             "total": sum(c.values()),
             "answered": c["ANSWERED"],
@@ -130,7 +140,7 @@ async def overview(
         "in_progress": by_status["IN_PROGRESS"],
         "answer_rate": round(100 * answered / finished, 1) if finished else None,
         "avg_talk_seconds": round(sum(talk) / len(talk), 1) if talk else None,
-        "hourly": hourly,
+        "hourly": hourly_rows,
         "busiest_extensions": [{"extension": e, "calls": n} for e, n in busy.most_common(5)],
         "most_missed_extensions": [{"extension": e, "missed": n} for e, n in missed.most_common(5)],
         "recordings": {"count": len(recordings)},

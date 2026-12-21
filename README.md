@@ -20,6 +20,7 @@ Made for VoIP engineers, telecom administrators and support teams who troublesho
 * Play back call recordings (caller on the left channel, callee on the right), stored as lossless FLAC to save disk space
 * Watch live calls and see whether capture is healthy
 * Get alerts for poor call quality, one-way audio and a stopped capture service, and have them sent to Slack, Teams, a webhook or email
+* Receive a daily or weekly summary of calls and alerts by email or webhook
 * Give each person their own login, limited to the extensions they should see
 * Keep an audit trail of who played, downloaded or deleted what
 * View statistics and export call lists as CSV or PDF
@@ -152,6 +153,7 @@ Everything works with the defaults. Set options in the `.env` file in the projec
 | `ALERT_MOS_WARN` / `ALERT_MOS_CRIT` | `3.6` / `3.1` | Estimated call quality (MOS) below these raises a warning / critical alert |
 | `NOTIFY_WEBHOOK_URL` / `NOTIFY_WEBHOOK_FORMAT` | empty / `generic` | Send alerts to a Slack, Microsoft Teams or generic JSON webhook (`slack`, `teams` or `generic`) |
 | `NOTIFY_SMTP_HOST`, `NOTIFY_SMTP_PORT`, `NOTIFY_SMTP_USER`, `NOTIFY_SMTP_PASSWORD`, `NOTIFY_EMAIL_FROM`, `NOTIFY_EMAIL_TO` | empty | Email alerts through your SMTP server (`NOTIFY_EMAIL_TO` takes several addresses, comma separated) |
+| `REPORT_SCHEDULE`, `REPORT_HOUR`, `REPORT_TIMEZONE` | `off`, `8`, `UTC` | Send a summary of calls and alerts every day or every Monday (`daily` or `weekly`) at this hour, to your webhook and email |
 | `CORS_ORIGINS` | `*` | Web addresses allowed to call the API from a browser; set your own address if the API is reachable from other networks |
 | `NOTIFY_MIN_SEVERITY` | `warning` | Only notify for this severity and above (`warning` or `critical`) |
 | `NOTIFY_SMTP_ALLOW_PLAINTEXT` | `false` | Allow email login without encryption. Leave off unless your mail server cannot use TLS |
