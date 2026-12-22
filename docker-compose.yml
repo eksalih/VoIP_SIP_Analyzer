@@ -32,13 +32,6 @@ services:
       - ADMIN_USERNAME=${ADMIN_USERNAME:-admin}
       - ADMIN_PASSWORD=${ADMIN_PASSWORD:-}
       - AUTH_SECRET=${AUTH_SECRET:-}
-      # v2.3.0 recording retention (recordings only; call records are kept). Checked hourly.
-      - RECORDINGS_RETENTION_DAYS=${RECORDINGS_RETENTION_DAYS:-180}
-      # Optional size cap in GB; the oldest recordings are deleted first. 0 = no cap.
-      - RECORDINGS_MAX_GB=${RECORDINGS_MAX_GB:-0}
-      - ALERTS_ENABLED=${ALERTS_ENABLED:-true}
-      - ALERT_MOS_WARN=${ALERT_MOS_WARN:-3.6}
-      - ALERT_MOS_CRIT=${ALERT_MOS_CRIT:-3.1}
       - CORS_ORIGINS=${CORS_ORIGINS:-*}
     volumes:
       - ./data:/app/data
@@ -67,7 +60,6 @@ services:
       - NET_ADMIN
     environment:
       - DATABASE_URL=sqlite+aiosqlite:///./data/voip_analyzer.db
-      - RECORDINGS_DIR=/app/data/recordings
       - CAPTURE_SPOOL_DIR=/app/data/spool
       - CAPTURE_INTERFACE=${CAPTURE_INTERFACE:-eth1}
       - CAPTURE_FILTER=${CAPTURE_FILTER:-udp or tcp port 5060}

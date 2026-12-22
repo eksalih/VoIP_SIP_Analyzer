@@ -105,15 +105,11 @@ Every recording play and download, deletion and login is written to the **Audit 
 * Recording telephone calls can legally require notice to or consent from the parties.
   You are responsible for complying with the laws that apply to you; the capture service
   logs a reminder at start-up.
-* Recordings are deleted automatically (checked hourly):
+* Recordings are deleted automatically (checked hourly). An admin sets how long to keep them (default 180 days, 0 = forever) and an optional size limit in GB (oldest deleted first) under **Settings > General**. Alerts and their quality thresholds are set there too.
 
   | Setting | Default | Meaning |
   |---------|---------|---------|
-  | `RECORDINGS_RETENTION_DAYS` | 180 | Delete recordings older than this (0 = keep forever) |
-  | `RECORDINGS_MAX_GB` | 0 | If recordings exceed this size, delete the oldest first (0 = no limit) |
-  | `AUDIO_FORMAT` | flac | Recording format: `flac` (lossless, about half the size) or `wav` |
-  | `ALERTS_ENABLED` | true | Alerts for poor quality, one-way audio and a stopped capture service |
-  | `ALERT_MOS_WARN` / `ALERT_MOS_CRIT` | 3.6 / 3.1 | Estimated MOS below these raises a warning / critical alert |
+  | `AUDIO_FORMAT` | flac | Recording format in `.env`: `flac` (lossless, about half the size) or `wav` |
 
   Only the audio is removed; the call record and quality metrics stay.
 

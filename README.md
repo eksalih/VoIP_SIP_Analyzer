@@ -147,10 +147,6 @@ Everything works with the defaults. Set options in the `.env` file in the projec
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD` | `admin`, generated | First admin account |
 | `CAPTURE_INTERFACE` | `eth1` | Network card that receives the mirrored traffic |
 | `LIVE_RECORDING_ENABLED` | `true` | Record live calls |
-| `RECORDINGS_RETENTION_DAYS` | `180` | Delete recordings older than this (0 keeps them forever) |
-| `RECORDINGS_MAX_GB` | `0` | Keep recordings under this size, oldest deleted first (0 means no limit) |
-| `ALERTS_ENABLED` | `true` | Raise alerts for poor call quality, one-way audio and a stopped capture service |
-| `ALERT_MOS_WARN` / `ALERT_MOS_CRIT` | `3.6` / `3.1` | Estimated call quality (MOS) below these raises a warning / critical alert |
 | `CORS_ORIGINS` | `*` | Web addresses allowed to call the API from a browser; set your own address if the API is reachable from other networks |
 | `SAVE_CALL_AUDIO` | `false` | Also rebuild audio from uploaded PCAP files |
 | `AUDIO_FORMAT` | `flac` | Recording format: `flac` (lossless, about half the size) or `wav` |
