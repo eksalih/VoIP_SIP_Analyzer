@@ -64,7 +64,9 @@ async def overview(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require("calls.view_all", "calls.view_own")),
 ):
-    return await compute_overview(db, user, hours)
+    result = await compute_overview(db, user, hours)
+    result["previous"] = await _previous_period(db, user, hours)
+    return result
 
 
 @router.get("/export")
@@ -85,6 +87,26 @@ async def export_overview(
     name = f"magicalsip_overview_{now:%Y%m%d_%H%M%S}.{format}"
     return Response(content=data, media_type=media,
                     headers={"Content-Disposition": f'attachment; filename="{name}"', "Cache-Control": "no-store"})
+
+
+async def _previous_period(db: AsyncSession, user: Optional[User], hours: int) -> dict:
+    """Totals for the window of the same length just before the current one, for trend arrows."""
+    now = _utc_now()
+    end = now - timedelta(hours=hours)
+    q = select(Call.status).where(Call.start_time >= end - timedelta(hours=hours), Call.start_time < end)
+    scope = None if user is None else call_scope(user)
+    if scope is not None:
+        q = q.where(scope)
+    counts: Counter = Counter()
+    for (status,) in (await db.execute(q)).all():
+        counts[status.value if hasattr(status, "value") else str(status)] += 1
+    finished = sum(counts[s.value] for s in FINISHED)
+    return {
+        "total": sum(counts.values()),
+        "answered": counts["ANSWERED"],
+        "missed": counts["MISSED"],
+        "answer_rate": round(100 * counts["ANSWERED"] / finished, 1) if finished else None,
+    }
 
 
 async def compute_overview(db: AsyncSession, user: Optional[User], hours: int, *, hourly: bool = True) -> dict:

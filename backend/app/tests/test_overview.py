@@ -163,3 +163,15 @@ async def test_export_rejects_bad_input(client):
 def test_csv_cells_cannot_run_as_formulas():
     from app.services.overview_export import _cell
     assert _cell("=1+1").startswith("'") and _cell("@x").startswith("'") and _cell("1001") == "1001"
+
+
+@pytest.mark.asyncio
+async def test_overview_includes_previous_period(client):
+    async with AsyncSessionLocal() as db:
+        db.add(_call("p1", "1001", "2001", CallStatus.ANSWERED, 30, talk=10))   # 24-48h ago
+        db.add(_call("p2", "1001", "2001", CallStatus.MISSED, 40))
+        await db.commit()
+    r = (await client.get("/overview", headers=await _h("root"))).json()
+    # the fixture's 30h-old call plus the two added above
+    assert r["previous"]["total"] == 3 and r["previous"]["missed"] == 1 and r["previous"]["answered"] == 2
+    assert r["total"] == 6                       # the current window is unchanged

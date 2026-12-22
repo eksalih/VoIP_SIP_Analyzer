@@ -14,9 +14,9 @@ export default function StatusBadge({ status, size = "md" }: Props) {
     fontSize: size === "sm" ? "11px" : "12px",
     fontWeight: 600,
     letterSpacing: "0.04em",
-    color: STATUS_COLORS[status] || "#607d8b",
-    background: STATUS_BG[status] || "#eceff1",
-    border: `1px solid ${STATUS_COLORS[status] || "#607d8b"}30`,
+    color: STATUS_COLORS[status] || "var(--gray)",
+    background: STATUS_BG[status] || "var(--gray-bg)",
+    border: "1px solid var(--border)",
     whiteSpace: "nowrap",
   };
   return <span style={style}>{status}</span>;

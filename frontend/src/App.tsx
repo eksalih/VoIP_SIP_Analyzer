@@ -11,10 +11,11 @@ import Audit from "./pages/Audit";
 import Alerts from "./pages/Alerts";
 import Settings from "./pages/Settings";
 import Sidebar from "./components/shared/Sidebar";
+import CommandBar from "./components/shared/CommandBar";
 import { api } from "./utils/api";
 import { AUTH_EXPIRED_EVENT, can, getToken, setToken } from "./utils/auth";
 import { AuthContext } from "./utils/AuthContext";
-import type { AuthUser } from "./types";
+import type { AuthUser, CallStatus } from "./types";
 import "./App.css";
 
 export type Page = "overview" | "alerts" | "settings" | "dashboard" | "live" | "analytics" | "replay" | "users" | "audit";
@@ -26,6 +27,8 @@ export default function App() {
   const [page, setPage] = useState<Page>("overview");
   const [selectedCallId, setSelectedCallId] = useState<number | null>(null);
   const [alertCount, setAlertCount] = useState(0);
+  const [searching, setSearching] = useState(false);
+  const [logStatus, setLogStatus] = useState<CallStatus | "ALL">("ALL");
 
   const logout = useCallback(() => {
     setToken(null);
@@ -58,6 +61,16 @@ export default function App() {
     return () => clearInterval(t);
   }, [refreshAlertCount]);
 
+  // Ctrl/Cmd+K opens the search from anywhere once signed in
+  useEffect(() => {
+    if (!user) return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setSearching(true); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [user]);
+
   if (checking) return null;
   if (!user) {
     return <Login notice={notice} onLoggedIn={(u) => { setNotice(undefined); setUser(u); }} />;
@@ -79,10 +92,19 @@ export default function App() {
           allowedPages={allowed}
           badges={{ alerts: alertCount }}
           onNavigate={(p) => { setPage(p); setSelectedCallId(null); }}
+          onOpenSearch={() => setSearching(true)}
         />
+        {searching && (
+          <CommandBar
+            allowedPages={allowed}
+            onNavigate={(p) => { setPage(p); setSelectedCallId(null); }}
+            onOpenCall={(id) => { setPage("dashboard"); setSelectedCallId(id); }}
+            onClose={() => setSearching(false)}
+          />
+        )}
         <main className="app-main">
-          {current === "overview" && <Overview onOpenCallLog={() => setPage("dashboard")} />}
-          {current === "dashboard" && selectedCallId === null && <Dashboard onSelectCall={setSelectedCallId} />}
+          {current === "overview" && <Overview alertCount={alertCount} onOpenCallLog={(s) => { setLogStatus(s ?? "ALL"); setSelectedCallId(null); setPage("dashboard"); }} />}
+          {current === "dashboard" && selectedCallId === null && <Dashboard key={logStatus} initialStatus={logStatus} onSelectCall={setSelectedCallId} />}
           {current === "dashboard" && selectedCallId !== null && (
             <CallDetail callId={selectedCallId} onBack={() => setSelectedCallId(null)} />
           )}

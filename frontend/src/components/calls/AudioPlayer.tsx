@@ -100,7 +100,7 @@ export default function AudioPlayer({ callId, status, hasAudio, codec, duration 
         </button>
       )}
 
-      {error && <div style={{ color: "#f44336", fontSize: 13, marginTop: 6 }}>{error}</div>}
+      {error && <div style={{ color: "var(--red)", fontSize: 13, marginTop: 6 }}>{error}</div>}
 
       <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 8, fontSize: 13 }}>
         <span style={{ opacity: 0.8 }}>Speed:</span>

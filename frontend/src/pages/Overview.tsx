@@ -4,12 +4,30 @@ import { useAuth } from "../utils/AuthContext";
 import { can } from "../utils/auth";
 import { formatBytes, formatDuration, parseServerTime } from "../utils/format";
 import CaptureBanner from "../components/shared/CaptureBanner";
-import type { CaptureStatus, Overview as OverviewData } from "../types";
+import type { CallStatus, CaptureStatus, Overview as OverviewData } from "../types";
 
 const HOURS = 24;            // a dashboard is a fixed glance; date ranges live in Analytics
 const REFRESH_MS = 30000;
 
-export default function Overview({ onOpenCallLog }: { onOpenCallLog: () => void }) {
+/** Change against the previous period, as words and an arrow (never colour alone). */
+function Trend({ now, before, unit = "%", goodWhen }: {
+  now: number | null; before: number | null | undefined; unit?: "%" | "pts"; goodWhen: "up" | "down" | "none";
+}) {
+  if (now === null || before === null || before === undefined) return null;
+  const diff = now - before;
+  if (diff === 0) return <span className="kpi-trend flat">no change vs prior</span>;
+  const change = unit === "pts" ? `${Math.abs(diff).toFixed(1)} pts` : before === 0 ? "new" : `${Math.abs(Math.round((diff / before) * 100))}%`;
+  const good = goodWhen === "none" ? "flat" : (diff > 0) === (goodWhen === "up") ? "good" : "bad";
+  return (
+    <span className={`kpi-trend ${good}`}>
+      {diff > 0 ? "▲" : "▼"} {change} vs prior
+    </span>
+  );
+}
+
+export default function Overview({ onOpenCallLog, alertCount = 0 }: {
+  onOpenCallLog: (status?: CallStatus) => void; alertCount?: number;
+}) {
   const { user } = useAuth();
   const viewAll = can(user, "calls.view_all");
   const [data, setData] = useState<OverviewData | null>(null);
@@ -83,6 +101,16 @@ export default function Overview({ onOpenCallLog }: { onOpenCallLog: () => void 
       </div>
 
       {viewAll && status && <CaptureBanner s={status} />}
+      {data && (data.in_progress > 0 || (viewAll && alertCount > 0)) && (
+        <div className="status-strip">
+          {data.in_progress > 0 && (
+            <span><i className="dot live" />{data.in_progress} call{data.in_progress > 1 ? "s" : ""} in progress now</span>
+          )}
+          {viewAll && alertCount > 0 && (
+            <span><i className="dot warn" />{alertCount} open alert{alertCount > 1 ? "s" : ""}</span>
+          )}
+        </div>
+      )}
       {error && (
         <div className="upload-error-banner banner-row" role="alert">
           <span>{error}</span>
@@ -100,31 +128,35 @@ export default function Overview({ onOpenCallLog }: { onOpenCallLog: () => void 
               ? "Calls show up here once live capture is running or a capture file is uploaded."
               : "Calls for your extensions show up here as soon as they happen."}
           </p>
-          {viewAll && <button className="action-btn primary" onClick={onOpenCallLog}>Open Call Log</button>}
+          {viewAll && <button className="action-btn primary" onClick={() => onOpenCallLog()}>Open Call Log</button>}
         </div>
       ) : (
         <>
           <div className="kpi-grid">
-            <div className="kpi-card">
+            <button className="kpi-card kpi-link" onClick={() => onOpenCallLog()} title="Open the call log">
               <span className="kpi-value">{data.total}</span>
               <span className="kpi-label">Calls</span>
+              <Trend now={data.total} before={data.previous?.total} goodWhen="none" />
               {others && <span className="kpi-meta">{others}</span>}
-            </div>
-            <div className="kpi-card answered">
+            </button>
+            <button className="kpi-card kpi-link answered" onClick={() => onOpenCallLog("ANSWERED")} title="Show answered calls">
               <span className="kpi-value">{data.answered}</span>
               <span className="kpi-label">Answered</span>
+              <Trend now={data.answered} before={data.previous?.answered} goodWhen="up" />
               {data.avg_talk_seconds !== null && (
                 <span className="kpi-meta">avg talk {formatDuration(data.avg_talk_seconds)}</span>
               )}
-            </div>
-            <div className="kpi-card missed">
+            </button>
+            <button className="kpi-card kpi-link missed" onClick={() => onOpenCallLog("MISSED")} title="Show missed calls">
               <span className="kpi-value">{data.missed}</span>
               <span className="kpi-label">Missed</span>
-            </div>
+              <Trend now={data.missed} before={data.previous?.missed} goodWhen="down" />
+            </button>
             {data.answer_rate !== null && (
               <div className="kpi-card">
                 <span className="kpi-value">{data.answer_rate}%</span>
                 <span className="kpi-label">Answer rate</span>
+                <Trend now={data.answer_rate} before={data.previous?.answer_rate} unit="pts" goodWhen="up" />
               </div>
             )}
             {data.recordings.count > 0 && (

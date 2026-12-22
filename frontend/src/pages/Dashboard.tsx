@@ -12,6 +12,7 @@ import type { Call, CallStatus, UploadResult, BatchUploadResult, CaptureFile } f
 
 interface Props {
   onSelectCall: (id: number) => void;
+  initialStatus?: CallStatus | "ALL";   // set when arriving from an Overview tile
 }
 
 type ViewMode = "files" | "all";
@@ -26,7 +27,7 @@ function triggerDownload(path: string) {
   api.downloadFile(path).catch((err) => alert(err.message));
 }
 
-export default function Dashboard({ onSelectCall }: Props) {
+export default function Dashboard({ onSelectCall, initialStatus = "ALL" }: Props) {
   const { can } = useAuth();
   const viewAll = can("calls.view_all");   // supervisors/admins: capture files, exports
   const canUpload = can("analysis.use");
@@ -35,10 +36,10 @@ export default function Dashboard({ onSelectCall }: Props) {
   const [captureFiles, setCaptureFiles] = useState<CaptureFile[]>([]);
   const [loading, setLoading] = useState(true);
   const [filesLoading, setFilesLoading] = useState(true);
-  const [filter, setFilter] = useState<CallStatus | "ALL">("ALL");
+  const [filter, setFilter] = useState<CallStatus | "ALL">(initialStatus);
   const [vendorFilter, setVendorFilter] = useState<string>("ALL");
   const [search, setSearch] = useState("");
-  const [viewMode, setViewMode] = useState<ViewMode>(viewAll ? "files" : "all");
+  const [viewMode, setViewMode] = useState<ViewMode>(viewAll && initialStatus === "ALL" ? "files" : "all");
   const [selectedFileId, setSelectedFileId] = useState<number | null>(null);
 
   const [uploadBanner, setUploadBanner] = useState<UploadResult | BatchUploadResult | null>(null);

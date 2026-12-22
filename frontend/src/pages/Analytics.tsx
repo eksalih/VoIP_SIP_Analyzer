@@ -5,15 +5,15 @@ import type { Analytics } from "../types";
 
 function jitterColor(v: number | null): string {
   if (v === null) return "inherit";
-  if (v > 50) return "#f85149";
-  if (v > 20) return "#d29922";
-  return "#3fb950";
+  if (v > 50) return "var(--red)";
+  if (v > 20) return "var(--orange)";
+  return "var(--green)";
 }
 function lossColor(v: number | null): string {
   if (v === null) return "inherit";
-  if (v > 5) return "#f85149";
-  if (v > 1) return "#d29922";
-  return "#3fb950";
+  if (v > 5) return "var(--red)";
+  if (v > 1) return "var(--orange)";
+  return "var(--green)";
 }
 
 export default function AnalyticsPage() {
@@ -125,8 +125,8 @@ export default function AnalyticsPage() {
               </span>
               <span className="kpi-label">Avg Packet Loss</span>
             </div>
-            <div className="kpi-card" style={data.rtp_one_way_count > 0 ? { borderColor: "#f8514944" } : {}}>
-              <span className="kpi-value" style={{ color: data.rtp_one_way_count > 0 ? "#f85149" : "#3fb950" }}>
+            <div className="kpi-card" style={data.rtp_one_way_count > 0 ? { borderColor: "var(--red-line)" } : {}}>
+              <span className="kpi-value" style={{ color: data.rtp_one_way_count > 0 ? "var(--red)" : "var(--green)" }}>
                 {data.rtp_one_way_count > 0 ? `⚠ ${data.rtp_one_way_count}` : "✓ None"}
               </span>
               <span className="kpi-label">One-Way Audio</span>
@@ -153,7 +153,7 @@ export default function AnalyticsPage() {
         <div className="chart-card">
           <h3 className="chart-title">Calls by Day</h3>
           {data.calls_by_day.length === 0 ? (
-            <p style={{ color: "#8b949e", fontSize: "14px" }}>No data available.</p>
+            <p style={{ color: "var(--text-muted)", fontSize: "14px" }}>No data available.</p>
           ) : (
             <div className="day-chart">
               {data.calls_by_day.map((day) => (

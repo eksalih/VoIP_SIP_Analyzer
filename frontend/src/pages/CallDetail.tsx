@@ -1,3 +1,4 @@
+import CallTimeline from "../components/calls/CallTimeline";
 import { useState, useEffect } from "react";
 import { api } from "../utils/api";
 import { formatDateTime, formatDateTimeMs, formatDuration } from "../utils/format";
@@ -110,6 +111,8 @@ export default function CallDetail({ callId, onBack }: Props) {
         )}
       </div>
 
+      <CallTimeline ring={call.ring_duration} talk={call.talk_duration} total={call.total_duration} streams={mediaStreams} />
+
       {/* Tabs */}
       <div className="detail-tabs">
         {(["ladder", "media", "packets", "raw"] as Tab[]).map((t) => (
@@ -123,7 +126,7 @@ export default function CallDetail({ callId, onBack }: Props) {
             {t === "media" && hasMedia && (
               <span
                 className="tab-badge"
-                style={{ background: hasOneWay ? "#f85149" : "#3fb950" }}
+                style={{ background: hasOneWay ? "var(--red)" : "var(--green)" }}
                 title={hasOneWay ? "One-way audio detected" : `${mediaStreams.length} stream(s)`}
               >
                 {hasOneWay ? "⚠" : mediaStreams.length}
@@ -178,7 +181,7 @@ export default function CallDetail({ callId, onBack }: Props) {
                   <td>
                     <strong>{ev.sip_method || `${ev.sip_response_code} ${ev.sip_response_text || ""}`}</strong>
                   </td>
-                  <td style={{ color: "#58a6ff", fontSize: "12px" }}>View raw →</td>
+                  <td style={{ color: "var(--blue)", fontSize: "12px" }}>View raw →</td>
                 </tr>
               ))}
             </tbody>
@@ -189,7 +192,7 @@ export default function CallDetail({ callId, onBack }: Props) {
       {tab === "raw" && (
         <div className="tab-panel">
           {events.length === 0 ? (
-            <p style={{ color: "#8b949e" }}>No raw messages available.</p>
+            <p style={{ color: "var(--text-muted)" }}>No raw messages available.</p>
           ) : (
             events.map((ev, i) => (
               <div key={ev.id} className="raw-message-block">

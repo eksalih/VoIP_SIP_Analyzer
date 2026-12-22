@@ -1,23 +1,24 @@
 import type { CallStatus } from "../types";
 
+// Theme variables, so badges and charts follow the light or dark theme.
 export const STATUS_COLORS: Record<CallStatus, string> = {
-  ANSWERED:  "#4caf50",
-  MISSED:    "#ff9800",
-  REJECTED:  "#f44336",
-  FAILED:    "#9e9e9e",
-  CANCELLED: "#2196f3",
-  UNKNOWN:   "#607d8b",
-  IN_PROGRESS: "#00acc1",
+  ANSWERED:  "var(--green)",
+  MISSED:    "var(--orange)",
+  REJECTED:  "var(--red)",
+  FAILED:    "var(--gray)",
+  CANCELLED: "var(--blue)",
+  UNKNOWN:   "var(--gray)",
+  IN_PROGRESS: "var(--cyan)",
 };
 
 export const STATUS_BG: Record<CallStatus, string> = {
-  ANSWERED:  "#e8f5e9",
-  MISSED:    "#fff3e0",
-  REJECTED:  "#ffebee",
-  FAILED:    "#f5f5f5",
-  CANCELLED: "#e3f2fd",
-  UNKNOWN:   "#eceff1",
-  IN_PROGRESS: "#e0f7fa",
+  ANSWERED:  "var(--green-bg)",
+  MISSED:    "var(--orange-bg)",
+  REJECTED:  "var(--red-bg)",
+  FAILED:    "var(--gray-bg)",
+  CANCELLED: "var(--blue-bg)",
+  UNKNOWN:   "var(--gray-bg)",
+  IN_PROGRESS: "var(--blue-bg)",
 };
 
 export function formatDuration(seconds: number | null): string {
