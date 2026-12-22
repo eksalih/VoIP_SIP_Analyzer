@@ -13,6 +13,10 @@ from collections import Counter
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
+from fastapi.responses import Response
+
+from app.services.overview_export import build_csv, build_pdf
+
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -61,6 +65,26 @@ async def overview(
     user: User = Depends(require("calls.view_all", "calls.view_own")),
 ):
     return await compute_overview(db, user, hours)
+
+
+@router.get("/export")
+async def export_overview(
+    format: str = Query("csv", pattern="^(csv|pdf)$"),
+    hours: int = Query(24, ge=1, le=72),
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require("calls.view_all", "calls.view_own")),
+):
+    """The overview numbers as a CSV or PDF file. A normal user's file only covers their own extensions."""
+    o = await compute_overview(db, user, hours)
+    now = _utc_now()
+    if format == "pdf":
+        scope = "All monitored calls" if has_permission(user, "calls.view_all") else "Calls for your extensions"
+        data, media = build_pdf(o, hours, now, scope), "application/pdf"
+    else:
+        data, media = build_csv(o, hours, now), "text/csv; charset=utf-8"
+    name = f"magicalsip_overview_{now:%Y%m%d_%H%M%S}.{format}"
+    return Response(content=data, media_type=media,
+                    headers={"Content-Disposition": f'attachment; filename="{name}"', "Cache-Control": "no-store"})
 
 
 async def compute_overview(db: AsyncSession, user: Optional[User], hours: int, *, hourly: bool = True) -> dict:

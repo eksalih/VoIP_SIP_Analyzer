@@ -15,6 +15,7 @@ export default function Overview({ onOpenCallLog }: { onOpenCallLog: () => void 
   const [data, setData] = useState<OverviewData | null>(null);
   const [status, setStatus] = useState<CaptureStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [exporting, setExporting] = useState<"csv" | "pdf" | null>(null);
   const latest = useRef(0);   // only the newest request may update the page
 
   const load = useCallback(async () => {
@@ -51,13 +52,34 @@ export default function Overview({ onOpenCallLog }: { onOpenCallLog: () => void 
       ].filter(Boolean).join(" · ")
     : "";
 
+  const download = async (format: "csv" | "pdf") => {
+    setExporting(format);
+    try {
+      await api.downloadFile(`/overview/export?format=${format}&hours=${HOURS}`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "The file could not be downloaded.");
+    } finally {
+      setExporting(null);
+    }
+  };
+
   return (
     <div className="page">
-      <div className="page-header">
-        <h1 className="page-title">Overview</h1>
-        <p className="page-subtitle">
-          {viewAll ? "All monitored calls" : "Calls for your extensions"} · last {HOURS} hours
-        </p>
+      <div className="page-header page-header-row">
+        <div>
+          <h1 className="page-title">Overview</h1>
+          <p className="page-subtitle">
+            {viewAll ? "All monitored calls" : "Calls for your extensions"} · last {HOURS} hours
+          </p>
+        </div>
+        <div className="header-actions">
+          {(["csv", "pdf"] as const).map((f) => (
+            <button key={f} className={`export-btn${f === "pdf" ? " pdf" : ""}`}
+                    disabled={!data || exporting !== null} onClick={() => download(f)}>
+              {exporting === f ? "Preparing…" : `Download ${f.toUpperCase()}`}
+            </button>
+          ))}
+        </div>
       </div>
 
       {viewAll && status && <CaptureBanner s={status} />}

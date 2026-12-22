@@ -126,3 +126,40 @@ async def test_empty_window_has_no_rates(client):
         await db.commit()
     r = (await client.get("/overview", headers=await _h("root"))).json()
     assert r["total"] == 0 and r["answer_rate"] is None and r["avg_talk_seconds"] is None
+
+
+@pytest.mark.asyncio
+async def test_export_csv_has_summary_and_rankings(client):
+    r = await client.get("/overview/export?format=csv&hours=24", headers=await _h("root"))
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("text/csv")
+    assert "attachment" in r.headers["content-disposition"] and r.headers["content-disposition"].endswith('.csv"')
+    text = r.content.decode("utf-8-sig")
+    assert "Calls,6" in text and "Busiest extensions" in text and "Hour (UTC)" in text
+
+
+@pytest.mark.asyncio
+async def test_export_pdf_is_a_pdf(client):
+    r = await client.get("/overview/export?format=pdf", headers=await _h("root"))
+    assert r.status_code == 200 and r.content.startswith(b"%PDF")
+
+
+@pytest.mark.asyncio
+async def test_export_is_scoped_for_normal_user(client):
+    admin = (await client.get("/overview/export?format=csv", headers=await _h("root"))).content.decode("utf-8-sig")
+    sam = (await client.get("/overview/export?format=csv", headers=await _h("sam"))).content.decode("utf-8-sig")
+    assert "Calls,6" in admin
+    assert "Calls,3" in sam       # a, b and live involve 1001
+
+
+@pytest.mark.asyncio
+async def test_export_rejects_bad_input(client):
+    h = await _h("root")
+    assert (await client.get("/overview/export?format=xml", headers=h)).status_code == 422
+    assert (await client.get("/overview/export?hours=500", headers=h)).status_code == 422
+    assert (await client.get("/overview/export")).status_code == 401
+
+
+def test_csv_cells_cannot_run_as_formulas():
+    from app.services.overview_export import _cell
+    assert _cell("=1+1").startswith("'") and _cell("@x").startswith("'") and _cell("1001") == "1001"
