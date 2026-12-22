@@ -1231,22 +1231,45 @@ body {
 }
 @media (max-width: 767.98px) { .notify-panel { flex-direction: column; align-items: stretch; } }
 
-/* ── Settings form ───────────────────────────────────────── */
+/* ── Settings ────────────────────────────────────────────── */
+.settings-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 20px; overflow-x: auto; }
+.settings-tabs button {
+  background: transparent; color: var(--text-muted); border: 0; border-bottom: 2px solid transparent;
+  padding: 10px 14px; font-size: 14px; cursor: pointer; white-space: nowrap; margin-bottom: -1px;
+}
+.settings-tabs button.active { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+.settings-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .settings-form h3 { margin-bottom: 14px; }
 .field-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px 18px; }
+.field-grid-gap { margin-top: 14px; }
 .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .field-label { font-size: 13px; color: var(--text-muted); font-weight: 600; }
 .field .search-input { width: 100%; box-sizing: border-box; min-height: 36px; }
 .field-inline { display: flex; gap: 8px; }
 .field-inline .search-input { flex: 1; }
 .check-group { border: 0; padding: 0; margin: 16px 0 0; display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.check-group-first { margin-top: 0; }
 .check-group legend { width: 100%; margin-bottom: 8px; padding: 0; }
-.check { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
-.check input { width: 18px; height: 18px; }
+.check { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; cursor: pointer; }
+.check input { width: 18px; height: 18px; margin-top: 1px; }
+.check-help { display: block; }
 .settings-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 16px; }
-.settings-note { margin: 0 0 14px; }
-.field .search-input:focus-visible, .check input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.settings-note { margin: 12px 0 0; }
+.settings-hint { margin-top: 14px; }
+.link-btn { background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; font-size: inherit; text-decoration: underline; }
+.field .search-input:focus-visible, .check input:focus-visible, .link-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.method-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+.method-head h3 { margin: 0; }
+.method-head .field { min-width: 220px; }
+.method-list { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.method-item { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface2); }
+.method-item.off { opacity: 0.65; }
+.method-main { min-width: 0; overflow-wrap: anywhere; }
+.method-off { color: var(--text-muted); font-weight: 400; }
 @media (max-width: 767.98px) {
-  .field .search-input, .check { min-height: 44px; }
+  .field .search-input, .check, .settings-tabs button { min-height: 44px; }
   .field-inline { flex-direction: column; }
+  .method-item { flex-direction: column; align-items: stretch; }
+  .method-head .field { width: 100%; }
 }
+

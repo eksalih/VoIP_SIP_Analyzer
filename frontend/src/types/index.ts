@@ -197,14 +197,17 @@ export interface AlertItem {
   notify_error: string | null;
 }
 
-export interface NotificationStatus {
-  channels: string[];
-  webhook_format: string | null;
-  email_recipients: number;
-  min_severity: string;
-}
 export interface SettingEntry { source: "app" | "environment" | "default"; value?: string; set?: boolean; }
 export interface SettingsResponse { settings: Record<string, SettingEntry>; report_sections: string[]; }
-export interface ReportStatus { schedule: "off" | "daily" | "weekly"; hour: number; timezone: string; channels: string[]; }
+export interface NotificationChannel {
+  id: number; name: string; type: "email" | "slack" | "teams" | "webhook"; type_label: string;
+  enabled: boolean; for_alerts: boolean; for_summary: boolean; min_severity: "warning" | "critical";
+  config: Record<string, string | number>; secrets_set: Record<string, boolean>;
+}
+export interface ChannelList { channels: NotificationChannel[]; types: { id: string; label: string }[]; }
+export interface ChannelInput {
+  name: string; type?: string; enabled: boolean; for_alerts: boolean; for_summary: boolean; min_severity: string;
+  config: Record<string, string | number>;
+}
 export interface ReportPreview { subject: string; body: string; }
 export interface NotificationTestResult { configured: boolean; channels: Record<string, "ok" | "failed">; errors: Record<string, string>; }

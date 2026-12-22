@@ -1,4 +1,4 @@
-import type { Call, Analytics, UploadResult, BatchUploadResult, CaptureFile, AuthUser, AdminUser, AuditEntry, CaptureStatus, Overview, AlertItem, NotificationStatus, SettingsResponse, ReportStatus, ReportPreview, NotificationTestResult } from "../types";
+import type { Call, Analytics, UploadResult, BatchUploadResult, CaptureFile, AuthUser, AdminUser, AuditEntry, CaptureStatus, Overview, AlertItem, SettingsResponse, ChannelList, ChannelInput, NotificationChannel, ReportPreview, NotificationTestResult } from "../types";
 import { AUTH_EXPIRED_EVENT, getToken, setToken } from "./auth";
 
 const BASE = import.meta.env.VITE_API_URL || "http://localhost:8000";
@@ -19,6 +19,7 @@ async function apiFetch<T>(path: string, opts?: RequestInit): Promise<T> {
     const err = await res.json().catch(() => ({ detail: res.statusText }));
     throw new Error(err.detail || `HTTP ${res.status}`);
   }
+  if (res.status === 204) return undefined as T;
   return res.json();
 }
 
@@ -44,10 +45,6 @@ export const api = {
 
   acknowledgeAllAlerts: () => apiFetch<{ acknowledged: number }>("/alerts/acknowledge-all", { method: "POST" }),
 
-  getNotificationStatus: () => apiFetch<NotificationStatus>("/notifications/status"),
-
-  sendTestNotification: () => apiFetch<NotificationTestResult>("/notifications/test", { method: "POST" }),
-
   getSettings: () => apiFetch<SettingsResponse>("/settings"),
 
   saveSettings: (values: Record<string, string | boolean | number>) =>
@@ -57,7 +54,19 @@ export const api = {
       body: JSON.stringify({ values }),
     }),
 
-  getReportStatus: () => apiFetch<ReportStatus>("/reports/status"),
+  getChannels: () => apiFetch<ChannelList>("/notifications/channels"),
+
+  createChannel: (body: ChannelInput) => apiFetch<NotificationChannel>("/notifications/channels", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  }),
+
+  updateChannel: (id: number, body: Partial<ChannelInput>) => apiFetch<NotificationChannel>(`/notifications/channels/${id}`, {
+    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  }),
+
+  deleteChannel: (id: number) => apiFetch<void>(`/notifications/channels/${id}`, { method: "DELETE" }),
+
+  testChannel: (id: number) => apiFetch<{ ok: boolean; error: string | null }>(`/notifications/channels/${id}/test`, { method: "POST" }),
 
   getReportPreview: (period: "daily" | "weekly") => apiFetch<ReportPreview>(`/reports/preview?period=${period}`),
 
