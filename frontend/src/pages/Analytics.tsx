@@ -52,12 +52,12 @@ export default function AnalyticsPage() {
         </div>
         <div className="header-actions">
           <button
-            className="refresh-btn"
+            className="export-btn"
             onClick={() => loadAnalytics()}
             disabled={loading}
             title="Refresh analytics data"
           >
-            🔄 Refresh
+            ↻ Refresh
           </button>
         </div>
       </div>
