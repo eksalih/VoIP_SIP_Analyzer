@@ -1,3 +1,4 @@
+import { Ext } from "../utils/extensions";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../utils/api";
 import { useAuth } from "../utils/AuthContext";
@@ -209,7 +210,7 @@ export default function Overview({ onOpenCallLog, alertCount = 0 }: {
               <h3>{viewAll ? "Busiest extensions" : "Your extensions"}</h3>
               <ul className="ov-rank">
                 {data.busiest_extensions.map((e) => (
-                  <li key={e.extension}><span>{e.extension}</span><b>{e.calls} calls</b></li>
+                  <li key={e.extension}><span><Ext value={e.extension} /></span><b>{e.calls} {e.calls === 1 ? "call" : "calls"}</b></li>
                 ))}
               </ul>
             </div>
@@ -218,7 +219,7 @@ export default function Overview({ onOpenCallLog, alertCount = 0 }: {
                 <h3>Most missed calls</h3>
                 <ul className="ov-rank">
                   {data.most_missed_extensions.map((e) => (
-                    <li key={e.extension}><span>{e.extension}</span><b>{e.missed} missed</b></li>
+                    <li key={e.extension}><span><Ext value={e.extension} /></span><b>{e.missed} missed</b></li>
                   ))}
                 </ul>
               </div>

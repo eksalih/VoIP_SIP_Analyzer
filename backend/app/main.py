@@ -9,7 +9,7 @@ from app.services.notifications import refresh_all
 from app.services.reports import reports_loop, schedule as report_schedule
 from app.services.alerts import alerts_interval, alerts_loop
 from app.services.retention import retention_loop
-from app.api import calls, analytics, upload, health, replay, capture_files, export, auth, users, capture, overview, alerts, notifications, reports, settings as settings_api
+from app.api import calls, analytics, upload, health, replay, capture_files, export, auth, users, capture, overview, alerts, notifications, reports, extensions, settings as settings_api
 
 
 @asynccontextmanager
@@ -61,6 +61,7 @@ app.include_router(notifications.router, prefix="/notifications", tags=["Notific
 app.include_router(alerts.router, prefix="/alerts", tags=["Alerts"])
 app.include_router(reports.router, prefix="/reports", tags=["Reports"])
 app.include_router(settings_api.router, prefix="/settings", tags=["Settings"])
+app.include_router(extensions.router, prefix="/extensions", tags=["Extensions"])
 app.include_router(overview.router, prefix="/overview", tags=["Overview"])
 app.include_router(calls.router, prefix="/calls", tags=["Calls"])
 app.include_router(capture_files.router, prefix="/capture-files", tags=["Capture Files"],

@@ -17,6 +17,10 @@ def _talk(seconds) -> str:
     return f"{s // 60}m {s % 60}s"
 
 
+def ext_label(e: dict) -> str:
+    return f"{e['name']} ({e['extension']})" if e.get("name") else str(e["extension"])
+
+
 def _rows(o: dict) -> list[tuple[str, object]]:
     rows = [("Calls", o["total"]), ("Answered", o["answered"]), ("Missed", o["missed"]),
             ("Rejected", o["rejected"]), ("Failed", o["failed"]), ("Cancelled", o.get("cancelled", 0)),
@@ -44,7 +48,7 @@ def build_csv(o: dict, hours: int, generated: datetime) -> bytes:
             w.writerow([])
             w.writerow([title, col.capitalize()])
             for r in rows:
-                w.writerow([_cell(r["extension"]), r[col]])
+                w.writerow([_cell(ext_label(r)), r[col]])
     if o["hourly"]:
         w.writerow([])
         w.writerow(["Hour (UTC)", "Total", "Answered", "Missed", "Other"])
@@ -89,7 +93,7 @@ def build_pdf(o: dict, hours: int, generated: datetime, scope: str) -> bytes:
                                  ("Most missed extensions", o["most_missed_extensions"], "missed")):
             if rows:
                 story += [Paragraph(title, styles["Heading3"]),
-                          table([["Extension", col.capitalize()]] + [[str(r["extension"]), str(r[col])] for r in rows],
+                          table([["Extension", col.capitalize()]] + [[ext_label(r), str(r[col])] for r in rows],
                                 [70 * mm, 40 * mm]), Spacer(1, 4 * mm)]
     doc.build(story)
     return out.getvalue()

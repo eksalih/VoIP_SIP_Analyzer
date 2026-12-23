@@ -1,3 +1,4 @@
+import { Ext } from "../utils/extensions";
 import CallTimeline from "../components/calls/CallTimeline";
 import { useState, useEffect } from "react";
 import { api } from "../utils/api";
@@ -65,12 +66,12 @@ export default function CallDetail({ callId, onBack }: Props) {
       <div className="summary-grid">
         <div className="summary-card">
           <span className="card-label">Caller</span>
-          <span className="card-value">{call.caller || "—"}</span>
+          <span className="card-value"><Ext value={call.caller} /></span>
           {call.display_name && <span className="card-sub">{call.display_name}</span>}
         </div>
         <div className="summary-card">
           <span className="card-label">Called</span>
-          <span className="card-value">{call.called || "—"}</span>
+          <span className="card-value"><Ext value={call.called} /></span>
           {call.sip_domain && <span className="card-sub">{call.sip_domain}</span>}
         </div>
         <div className="summary-card">

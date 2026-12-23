@@ -99,8 +99,8 @@ async def test_hourly_buckets_are_complete_and_add_up(client):
 async def test_rankings(client):
     r = (await client.get("/overview", headers=await _h("root"))).json()
     assert r["busiest_extensions"][0]["calls"] >= r["busiest_extensions"][-1]["calls"]
-    assert {"extension": "2002", "missed": 1} in r["most_missed_extensions"]
-    assert {"extension": "1001", "missed": 1} in r["most_missed_extensions"]
+    assert {"extension": "2002", "name": None, "missed": 1} in r["most_missed_extensions"]
+    assert {"extension": "1001", "name": None, "missed": 1} in r["most_missed_extensions"]
 
 
 @pytest.mark.asyncio
@@ -108,7 +108,7 @@ async def test_normal_user_sees_only_own_calls_and_extensions(client):
     r = (await client.get("/overview", headers=await _h("sam"))).json()
     assert r["total"] == 3                       # a, b and the live call involve 1001
     assert [e["extension"] for e in r["busiest_extensions"]] == ["1001"]
-    assert r["most_missed_extensions"] == [{"extension": "1001", "missed": 1}]
+    assert r["most_missed_extensions"] == [{"extension": "1001", "name": None, "missed": 1}]
     assert "bytes" not in r["recordings"]        # disk usage is not for normal users
     assert r["recordings"]["count"] == 1
 
@@ -175,3 +175,17 @@ async def test_overview_includes_previous_period(client):
     # the fixture's 30h-old call plus the two added above
     assert r["previous"]["total"] == 3 and r["previous"]["missed"] == 1 and r["previous"]["answered"] == 2
     assert r["total"] == 6                       # the current window is unchanged
+
+
+@pytest.mark.asyncio
+async def test_rankings_carry_extension_names_into_export(client):
+    from app.models.extension_name import ExtensionName
+    async with AsyncSessionLocal() as db:
+        db.add(ExtensionName(extension="2002", name="Reception"))
+        await db.commit()
+    h = await _h("root")
+    r = (await client.get("/overview", headers=h)).json()
+    assert {e["extension"]: e["name"] for e in r["busiest_extensions"]}["2002"] == "Reception"
+    assert [e for e in r["busiest_extensions"] if e["extension"] == "2001"][0]["name"] is None
+    csv_text = (await client.get("/overview/export?format=csv", headers=h)).content.decode("utf-8-sig")
+    assert "Reception (2002)" in csv_text

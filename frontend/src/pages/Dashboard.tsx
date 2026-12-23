@@ -1,3 +1,4 @@
+import { Ext } from "../utils/extensions";
 import { useState, useEffect, useCallback } from "react";
 import { api } from "../utils/api";
 import { formatDateTime, formatDuration, shortCallId } from "../utils/format";
@@ -328,8 +329,8 @@ export default function Dashboard({ onSelectCall, initialStatus = "ALL" }: Props
                   <td className="call-id-cell" title={call.call_id}>
                     {shortCallId(call.call_id)}
                   </td>
-                  <td>{call.caller || "—"}</td>
-                  <td>{call.called || "—"}</td>
+                  <td><Ext value={call.caller} /></td>
+                  <td><Ext value={call.called} /></td>
                   <td>
                     <VendorBadge vendor={call.vendor} category={call.vendor_category} />
                   </td>

@@ -54,6 +54,18 @@ export const api = {
       body: JSON.stringify({ values }),
     }),
 
+  getExtensions: () => apiFetch<{ extensions: { extension: string; name: string }[] }>("/extensions"),
+
+  setExtensionName: (ext: string, name: string) => apiFetch<{ extension: string; name: string }>(
+    `/extensions/${encodeURIComponent(ext)}`,
+    { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) }),
+
+  deleteExtensionName: (ext: string) => apiFetch<void>(`/extensions/${encodeURIComponent(ext)}`, { method: "DELETE" }),
+
+  importExtensionNames: (text: string) => apiFetch<{ added: number; updated: number; skipped_lines: number[] }>(
+    "/extensions/import",
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) }),
+
   getChannels: () => apiFetch<ChannelList>("/notifications/channels"),
 
   createChannel: (body: ChannelInput) => apiFetch<NotificationChannel>("/notifications/channels", {

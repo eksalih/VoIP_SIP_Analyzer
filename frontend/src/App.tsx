@@ -15,6 +15,7 @@ import CommandBar from "./components/shared/CommandBar";
 import { api } from "./utils/api";
 import { AUTH_EXPIRED_EVENT, can, getToken, setToken } from "./utils/auth";
 import { AuthContext } from "./utils/AuthContext";
+import { ExtensionNamesProvider } from "./utils/extensions";
 import type { AuthUser, CallStatus } from "./types";
 import "./App.css";
 
@@ -86,6 +87,7 @@ export default function App() {
 
   return (
     <AuthContext.Provider value={{ user, logout }}>
+      <ExtensionNamesProvider>
       <div className="app-layout">
         <Sidebar
           currentPage={current}
@@ -127,6 +129,7 @@ export default function App() {
           )}
         </main>
       </div>
+      </ExtensionNamesProvider>
     </AuthContext.Provider>
   );
 }

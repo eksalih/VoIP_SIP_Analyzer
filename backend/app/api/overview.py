@@ -24,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.auth import require
 from app.db.database import get_db
 from app.models.call import Call, CallStatus
+from app.models.extension_name import ExtensionName
 from app.models.user import User
 from app.services.audio_storage import resolve_audio_path
 from app.services.permissions import call_scope, has_permission
@@ -173,6 +174,12 @@ async def compute_overview(db: AsyncSession, user: Optional[User], hours: int, *
             "other": sum(c.values()) - c["ANSWERED"] - c["MISSED"],
         })
 
+    wanted = {e for e, _ in busy.most_common(5)} | {e for e, _ in missed.most_common(5)}
+    names = {}
+    if wanted:
+        names = dict((await db.execute(
+            select(ExtensionName.extension, ExtensionName.name).where(ExtensionName.extension.in_(wanted)))).all())
+
     result = {
         "window_hours": hours,
         "generated_at": now.isoformat(),
@@ -187,8 +194,8 @@ async def compute_overview(db: AsyncSession, user: Optional[User], hours: int, *
         "answer_rate": round(100 * answered / finished, 1) if finished else None,
         "avg_talk_seconds": round(sum(talk) / len(talk), 1) if talk else None,
         "hourly": hourly_rows,
-        "busiest_extensions": [{"extension": e, "calls": n} for e, n in busy.most_common(5)],
-        "most_missed_extensions": [{"extension": e, "missed": n} for e, n in missed.most_common(5)],
+        "busiest_extensions": [{"extension": e, "name": names.get(e), "calls": n} for e, n in busy.most_common(5)],
+        "most_missed_extensions": [{"extension": e, "name": names.get(e), "missed": n} for e, n in missed.most_common(5)],
         "recordings": {"count": len(recordings)},
     }
     # Disk usage is only meaningful (and only shown) to people who can see every call.

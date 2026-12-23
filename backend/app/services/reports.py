@@ -10,6 +10,7 @@ import asyncio
 import json
 import logging
 import os
+from app.services.overview_export import ext_label
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -116,9 +117,9 @@ async def build_report(session_factory: async_sessionmaker, period: str) -> tupl
             if "talk_time" in want and o["avg_talk_seconds"] is not None:
                 lines.append(f"Average talk time: {_duration(o['avg_talk_seconds'])}")
             if "busiest" in want and o["busiest_extensions"]:
-                lines.append("Busiest: " + ", ".join(f"{e['extension']} ({e['calls']})" for e in o["busiest_extensions"][:n]))
+                lines.append("Busiest: " + ", ".join(f"{ext_label(e)} ({e['calls']})" for e in o["busiest_extensions"][:n]))
             if "most_missed" in want and o["most_missed_extensions"]:
-                lines.append("Most missed: " + ", ".join(f"{e['extension']} ({e['missed']})" for e in o["most_missed_extensions"][:n]))
+                lines.append("Most missed: " + ", ".join(f"{ext_label(e)} ({e['missed']})" for e in o["most_missed_extensions"][:n]))
             if "recordings" in want and o["recordings"]["count"]:
                 lines.append(f"Recordings: {o['recordings']['count']}")
     if "alerts" in want:

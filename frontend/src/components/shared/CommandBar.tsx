@@ -4,6 +4,7 @@ import { api } from "../../utils/api";
 import { formatTime } from "../../utils/format";
 import type { Call } from "../../types";
 import Icon, { type IconName } from "./Icons";
+import { useExtensionNames, useExtLabel } from "../../utils/extensions";
 
 export const PAGE_LABELS: Record<Page, string> = {
   overview: "Overview", dashboard: "Call Log", live: "Live Calls", alerts: "Alerts", analytics: "Analytics",
@@ -25,6 +26,8 @@ export default function CommandBar({ allowedPages, onNavigate, onOpenCall, onClo
   const [calls, setCalls] = useState<Call[]>([]);
   const [failed, setFailed] = useState(false);
   const [sel, setSel] = useState(0);
+  const { names } = useExtensionNames();
+  const label = useExtLabel();
   const input = useRef<HTMLInputElement>(null);
   const latest = useRef(0);
 
@@ -36,12 +39,19 @@ export default function CommandBar({ allowedPages, onNavigate, onOpenCall, onClo
     if (term.length < 2) { setCalls([]); return; }
     const mine = ++latest.current;
     const t = setTimeout(() => {
-      api.getCalls({ search: term, limit: 6 })
+      // A typed name finds the extensions that carry it, so "recep" finds Reception's calls too
+      const wanted = term.toLowerCase();
+      const byName = Object.entries(names).filter(([, n]) => n.toLowerCase().includes(wanted)).map(([e]) => e);
+      Promise.all([term, ...byName.slice(0, 3)].map((s) => api.getCalls({ search: s, limit: 6 })))
+        .then((lists) => {
+          const seen = new Set<number>();
+          return lists.flat().filter((c) => !seen.has(c.id) && seen.add(c.id)).slice(0, 6);
+        })
         .then((r) => { if (mine === latest.current) setCalls(r); })
         .catch(() => { if (mine === latest.current) { setCalls([]); setFailed(true); } });
     }, 200);
     return () => clearTimeout(t);
-  }, [q]);
+  }, [q, names]);
 
   const items: Item[] = useMemo(() => {
     const term = q.trim().toLowerCase();
@@ -50,7 +60,7 @@ export default function CommandBar({ allowedPages, onNavigate, onOpenCall, onClo
       .map((p) => ({ key: `p-${p}`, icon: p as IconName, title: PAGE_LABELS[p], hint: "Go to page",
                      run: () => onNavigate(p) }));
     const found: Item[] = calls.map((c) => ({
-      key: `c-${c.id}`, icon: "phone", title: `${c.caller || "?"} → ${c.called || "?"}`,
+      key: `c-${c.id}`, icon: "phone", title: `${label(c.caller)} → ${label(c.called)}`,
       hint: `${c.status.replace("_", " ").toLowerCase()} · ${c.start_time ? formatTime(c.start_time) : ""}`,
       run: () => onOpenCall(c.id),
     }));

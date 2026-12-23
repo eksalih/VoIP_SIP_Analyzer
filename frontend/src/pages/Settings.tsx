@@ -3,12 +3,14 @@ import { api } from "../utils/api";
 import GeneralTab from "../components/settings/GeneralTab";
 import NotificationsTab from "../components/settings/NotificationsTab";
 import SummaryTab from "../components/settings/SummaryTab";
+import ExtensionsTab from "../components/settings/ExtensionsTab";
 import type { SettingsResponse } from "../types";
 
 const TABS = [
   { id: "general", label: "General" },
   { id: "notifications", label: "Notifications" },
   { id: "summary", label: "Scheduled summary" },
+  { id: "extensions", label: "Extension names" },
 ] as const;
 type TabId = typeof TABS[number]["id"];
 
@@ -48,7 +50,9 @@ export default function Settings() {
         ))}
       </div>
 
-      {loadError ? (
+      {tab === "extensions" ? (
+        <ExtensionsTab />
+      ) : loadError ? (
         <div className="upload-error-banner banner-row" role="alert">
           <span>{loadError}</span>
           <button className="action-btn" onClick={load}>Try again</button>

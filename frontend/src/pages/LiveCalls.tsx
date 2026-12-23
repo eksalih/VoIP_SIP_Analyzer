@@ -1,3 +1,4 @@
+import { Ext } from "../utils/extensions";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../utils/api";
 import { useAuth } from "../utils/AuthContext";
@@ -68,8 +69,8 @@ export default function LiveCalls({ onSelectCall }: { onSelectCall: (id: number)
   const rows = (calls: Call[], live: boolean) => calls.map((c) => (
     <tr key={c.id} className="call-row" onClick={() => onSelectCall(c.id)}>
       <td>{formatDateTime(c.start_time)}</td>
-      <td>{c.caller || "—"}</td>
-      <td>{c.called || "—"}</td>
+      <td><Ext value={c.caller} /></td>
+      <td><Ext value={c.called} /></td>
       <td>{live ? <span className="live-stage">{stage(c)}</span> : <StatusBadge status={c.status} size="sm" />}</td>
       {live && <td className="live-time">{formatDuration(elapsed(c, now))}</td>}
       {live && (

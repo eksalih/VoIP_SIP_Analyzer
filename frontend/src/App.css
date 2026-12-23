@@ -1400,3 +1400,8 @@ kbd {
 .timeline-quality.fair { color: var(--orange); }
 .timeline-quality.poor { color: var(--red); }
 @media (max-width: 767.98px) { .timeline-quality { margin-left: 0; } }
+
+/* ── Extension names ─────────────────────────────────────── */
+.ext-name { font-weight: 500; }
+.ext-num { color: var(--text-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.ext-num::before { content: "· "; }
