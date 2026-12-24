@@ -108,8 +108,9 @@ async def login(body: LoginRequest, request: Request, db: AsyncSession = Depends
     user = (await db.execute(select(User).where(User.username == username))).scalar_one_or_none()
     # Same error for unknown user and wrong password
     if not _verify_with_constant_work(user, body.password):
-        if len(_failed_logins) > 5000:      # bound memory under a spray of random usernames
-            _failed_logins.clear()
+        if len(_failed_logins) > 5000:      # bound memory under a spray of random usernames:
+            for stale in list(_failed_logins)[:1000]:      # drop the oldest entries, never everyone's lockouts
+                _failed_logins.pop(stale, None)
         _failed_logins.setdefault(key, []).append(time.monotonic())
         await audit.record(db, user, "login_failed", request=request, username=username[:64])
         raise HTTPException(status_code=401, detail="Invalid username or password")

@@ -1,6 +1,6 @@
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
 from sqlalchemy.orm import DeclarativeBase
-from sqlalchemy import text, inspect
+from sqlalchemy import event, text, inspect
 from pathlib import Path
 import logging
 import os
@@ -22,6 +22,20 @@ engine = create_async_engine(
     echo=False,
     connect_args={"check_same_thread": False} if "sqlite" in DATABASE_URL else {},
 )
+
+if "sqlite" in DATABASE_URL:
+    @event.listens_for(engine.sync_engine, "connect")
+    def _sqlite_pragmas(dbapi_conn, _record):
+        """The capture process and the API write at the same time: WAL lets readers and a writer coexist,
+        and a longer wait avoids 'database is locked' during a long export or overview."""
+        cur = dbapi_conn.cursor()
+        try:
+            if ":memory:" not in DATABASE_URL:
+                cur.execute("PRAGMA journal_mode=WAL")
+            cur.execute("PRAGMA synchronous=NORMAL")
+            cur.execute("PRAGMA busy_timeout=30000")
+        finally:
+            cur.close()
 
 AsyncSessionLocal = async_sessionmaker(
     engine, class_=AsyncSession, expire_on_commit=False
@@ -90,6 +104,14 @@ async def _auto_migrate_missing_columns_for_engine(target_engine, declarative_ba
                     f"(detected an older database schema from a previous version)"
                 )
                 await conn.execute(text(ddl))
+
+        # create_all() does not add indexes to tables that already exist, so a database upgraded from an
+        # older version would stay slower than a fresh one. Create whatever is missing (safe to repeat).
+        for table in declarative_base.metadata.sorted_tables:
+            if not await conn.run_sync(_get_existing_columns_sync, table.name):
+                continue                      # the table is not there (create_all makes it, with its indexes)
+            for index in table.indexes:
+                await conn.run_sync(lambda sync_conn, ix=index: ix.create(sync_conn, checkfirst=True))
 
 
 async def init_db():

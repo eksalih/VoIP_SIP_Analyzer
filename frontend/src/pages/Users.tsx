@@ -126,7 +126,7 @@ export default function Users() {
 
       {error && <div className="upload-error-banner">{error}</div>}
 
-      <div className="table-wrap">
+      <div className="table-wrap" tabIndex={0} role="region" aria-label="Table, scrolls sideways on small screens">
         <table className="calls-table">
           <thead>
             <tr><th>Username</th><th>Name</th><th>Role</th><th>Extensions</th><th>Last login</th><th>Status</th><th></th></tr>
@@ -162,9 +162,9 @@ export default function Users() {
       )}
       {toDelete && (
         <ConfirmDialog
-          title="Delete user"
+          title={`Delete ${toDelete.username}?`}
           message={`Delete "${toDelete.username}"? Their past activity stays in the audit log. This cannot be undone.`}
-          confirmLabel="Delete"
+          confirmLabel={`Delete ${toDelete.username}`}
           onConfirm={async () => { await api.deleteUser(toDelete.id); await load(); }}
           onClose={() => setToDelete(null)}
         />

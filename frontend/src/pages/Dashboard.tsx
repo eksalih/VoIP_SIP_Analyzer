@@ -304,7 +304,7 @@ export default function Dashboard({ onSelectCall, initialStatus = "ALL" }: Props
           </p>
         </div>
       ) : (
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="Table, scrolls sideways on small screens">
           <table className="calls-table">
             <thead>
               <tr>
@@ -350,7 +350,7 @@ export default function Dashboard({ onSelectCall, initialStatus = "ALL" }: Props
         <ConfirmDialog
           title="Clear all call data?"
           message={`This will permanently delete all ${totalCallsAcrossFiles} call(s) across ${captureFiles.length} capture file(s), their SIP events, and replay test history. This cannot be undone. Use this before starting a new test session.`}
-          confirmLabel="Clear Everything"
+          confirmLabel="Delete all call data"
           cancelLabel="Cancel"
           danger
           onConfirm={handleClearAll}
@@ -360,9 +360,9 @@ export default function Dashboard({ onSelectCall, initialStatus = "ALL" }: Props
 
       {fileToDelete && (
         <ConfirmDialog
-          title="Delete this capture file?"
+          title={`Delete ${fileToDelete.filename}?`}
           message={`This will permanently delete "${fileToDelete.filename}" and its ${fileToDelete.calls_found ?? 0} call(s). This cannot be undone.`}
-          confirmLabel="Delete File"
+          confirmLabel={`Delete ${fileToDelete.filename}`}
           cancelLabel="Cancel"
           danger
           onConfirm={handleDeleteFile}

@@ -90,6 +90,7 @@ export default function Sidebar({ currentPage, onNavigate, allowedPages, badges 
         <span className="brand-text">Magicalsip</span>
         <button className="icon-btn collapse-btn" onClick={toggleCollapsed}
                 aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+                aria-expanded={!collapsed} aria-controls="main-menu"
                 title={collapsed ? "Expand sidebar" : "Collapse sidebar"}>
           <Icon name={collapsed ? "expand" : "collapse"} size={16} />
         </button>
@@ -106,6 +107,7 @@ export default function Sidebar({ currentPage, onNavigate, allowedPages, badges 
             className={`nav-item ${currentPage === item.id ? "active" : ""}`}
             aria-current={currentPage === item.id ? "page" : undefined}
             title={collapsed ? item.label : undefined}
+            aria-label={badges[item.id] ? `${item.label}, ${badges[item.id]} new` : item.label}
             onClick={() => { onNavigate(item.id); setOpen(false); }}
           >
             <span className="nav-icon"><Icon name={item.id as IconName} /></span>

@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from typing import Optional
 
+from app.api.upload import MAX_FILE_SIZE, save_limited
 from app.db.database import get_db
 from app.models.test_run import TestRun
 from app.services.pcap_service import process_pcap
@@ -27,9 +28,13 @@ async def replay_test(
         raise HTTPException(status_code=400, detail=f"Unsupported file type: {ext}")
 
     with tempfile.NamedTemporaryFile(suffix=ext, delete=False) as tmp:
-        content = await file.read()
-        tmp.write(content)
         tmp_path = tmp.name
+        try:
+            await save_limited(file, tmp, MAX_FILE_SIZE, filename)
+        except HTTPException:
+            tmp.close()
+            os.unlink(tmp_path)
+            raise
 
     try:
         result = await process_pcap(

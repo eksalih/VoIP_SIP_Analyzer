@@ -55,7 +55,7 @@ export default function Audit({ onSelectCall }: { onSelectCall: (id: number) => 
       ) : rows.length === 0 ? (
         <div className="empty-state"><p>No matching entries.</p></div>
       ) : (
-        <div className="table-wrap">
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="Table, scrolls sideways on small screens">
           <table className="calls-table">
             <thead><tr><th>Time</th><th>User</th><th>Action</th><th>Call</th><th>From</th><th>Detail</th></tr></thead>
             <tbody>

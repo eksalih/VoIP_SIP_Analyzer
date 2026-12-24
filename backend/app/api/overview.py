@@ -18,7 +18,7 @@ from fastapi.responses import Response
 from app.services.overview_export import build_csv, build_pdf
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.auth import require
@@ -94,13 +94,14 @@ async def _previous_period(db: AsyncSession, user: Optional[User], hours: int) -
     """Totals for the window of the same length just before the current one, for trend arrows."""
     now = _utc_now()
     end = now - timedelta(hours=hours)
-    q = select(Call.status).where(Call.start_time >= end - timedelta(hours=hours), Call.start_time < end)
+    q = (select(Call.status, func.count()).group_by(Call.status)
+         .where(Call.start_time >= end - timedelta(hours=hours), Call.start_time < end))
     scope = None if user is None else call_scope(user)
     if scope is not None:
         q = q.where(scope)
     counts: Counter = Counter()
-    for (status,) in (await db.execute(q)).all():
-        counts[status.value if hasattr(status, "value") else str(status)] += 1
+    for status, n in (await db.execute(q)).all():
+        counts[status.value if hasattr(status, "value") else str(status)] += n
     finished = sum(counts[s.value] for s in FINISHED)
     return {
         "total": sum(counts.values()),

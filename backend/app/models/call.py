@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Float, DateTime, Enum as SAEnum, ForeignKey, UniqueConstraint
+from sqlalchemy import Index, Column, Integer, String, Float, DateTime, Enum as SAEnum, ForeignKey, UniqueConstraint
 from sqlalchemy.orm import relationship
 from datetime import datetime
 import enum
@@ -23,6 +23,9 @@ class Call(Base):
         # Different test sessions/phones can legitimately reuse the same Call-ID
         # string, so a global unique constraint would corrupt bulk uploads.
         UniqueConstraint("capture_file_id", "call_id", name="uq_call_per_capture_file"),
+        # Nearly every screen filters or sorts by time, often together with the status.
+        Index("ix_calls_start_time", "start_time"),
+        Index("ix_calls_status_start_time", "status", "start_time"),
     )
 
     id = Column(Integer, primary_key=True, index=True)

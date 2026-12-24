@@ -134,13 +134,13 @@ export default function Overview({ onOpenCallLog, alertCount = 0 }: {
       ) : (
         <>
           <div className="kpi-grid">
-            <button className="kpi-card kpi-link" onClick={() => onOpenCallLog()} title="Open the call log">
+            <button className="kpi-card kpi-link" onClick={() => onOpenCallLog()} title="Open the call log" aria-label={`Calls, ${data.total}. Open the call log.`}>
               <span className="kpi-value">{data.total}</span>
               <span className="kpi-label">Calls</span>
               <Trend now={data.total} before={data.previous?.total} goodWhen="none" />
               {others && <span className="kpi-meta">{others}</span>}
             </button>
-            <button className="kpi-card kpi-link answered" onClick={() => onOpenCallLog("ANSWERED")} title="Show answered calls">
+            <button className="kpi-card kpi-link answered" onClick={() => onOpenCallLog("ANSWERED")} title="Show answered calls" aria-label={`Answered, ${data.answered}. Show answered calls.`}>
               <span className="kpi-value">{data.answered}</span>
               <span className="kpi-label">Answered</span>
               <Trend now={data.answered} before={data.previous?.answered} goodWhen="up" />
@@ -148,7 +148,7 @@ export default function Overview({ onOpenCallLog, alertCount = 0 }: {
                 <span className="kpi-meta">avg talk {formatDuration(data.avg_talk_seconds)}</span>
               )}
             </button>
-            <button className="kpi-card kpi-link missed" onClick={() => onOpenCallLog("MISSED")} title="Show missed calls">
+            <button className="kpi-card kpi-link missed" onClick={() => onOpenCallLog("MISSED")} title="Show missed calls" aria-label={`Missed, ${data.missed}. Show missed calls.`}>
               <span className="kpi-value">{data.missed}</span>
               <span className="kpi-label">Missed</span>
               <Trend now={data.missed} before={data.previous?.missed} goodWhen="down" />

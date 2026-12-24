@@ -116,23 +116,28 @@ async def generate_csv(
         "SIP Domain",
     ])
 
+    def safe(v):
+        # Text from SIP traffic is untrusted: stop spreadsheets from running it as a formula.
+        s = "" if v is None else str(v)
+        return "'" + s if s[:1] in ("=", "+", "-", "@", "\t", "\r") else s
+
     for c in calls:
         writer.writerow([
-            c.call_id,
-            c.caller or "",
-            c.called or "",
-            c.display_name or "",
+            safe(c.call_id),
+            safe(c.caller),
+            safe(c.called),
+            safe(c.display_name),
             c.status.value if c.status else "",
             c.sip_result_code or "",
-            c.rejection_reason or "",
+            safe(c.rejection_reason),
             _fmt_dt(c.start_time),
             round(c.ring_duration, 2) if c.ring_duration is not None else "",
             round(c.talk_duration, 2) if c.talk_duration is not None else "",
             round(c.total_duration, 2) if c.total_duration is not None else "",
-            c.source_ip or "",
-            c.destination_ip or "",
-            c.user_agent or "",
-            c.sip_domain or "",
+            safe(c.source_ip),
+            safe(c.destination_ip),
+            safe(c.user_agent),
+            safe(c.sip_domain),
         ])
 
     return output.getvalue().encode("utf-8")

@@ -109,7 +109,7 @@ export default function LiveCalls({ onSelectCall }: { onSelectCall: (id: number)
           {active.length > 0 && (
             <>
               <h3 className="live-heading">In progress ({active.length})</h3>
-              <div className="table-wrap">
+              <div className="table-wrap" tabIndex={0} role="region" aria-label="Table, scrolls sideways on small screens">
                 <table className="calls-table">
                   <thead><tr><th>Started</th><th>From</th><th>To</th><th>State</th><th>Time</th><th>Quality</th><th>Call-ID</th></tr></thead>
                   <tbody>{rows(active, true)}</tbody>
@@ -120,7 +120,7 @@ export default function LiveCalls({ onSelectCall }: { onSelectCall: (id: number)
           {recent.length > 0 && (
             <>
               <h3 className="live-heading">Just finished</h3>
-              <div className="table-wrap">
+              <div className="table-wrap" tabIndex={0} role="region" aria-label="Table, scrolls sideways on small screens">
                 <table className="calls-table">
                   <thead><tr><th>Started</th><th>From</th><th>To</th><th>Result</th><th>Duration</th><th>Rec</th><th>Call-ID</th></tr></thead>
                   <tbody>{rows(recent, false)}</tbody>

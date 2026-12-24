@@ -17,6 +17,21 @@ router = APIRouter()
 ALLOWED_EXTENSIONS = {".pcap", ".pcapng", ".cap"}
 MAX_FILE_SIZE = 200 * 1024 * 1024  # 200MB per file
 MAX_BATCH_FILES = 25
+MAX_BATCH_BYTES = 1024 * 1024 * 1024  # 1GB across one batch
+_CHUNK = 1024 * 1024
+
+
+async def save_limited(file: UploadFile, tmp, limit: int, label: str) -> int:
+    """Copy an upload to a temp file in chunks and stop as soon as it passes the limit,
+    so a huge upload never has to fit in memory."""
+    size = 0
+    while chunk := await file.read(_CHUNK):
+        size += len(chunk)
+        if size > limit:
+            raise HTTPException(status_code=413, detail=f"File too large (max {limit // (1024 * 1024)}MB): {label}")
+        tmp.write(chunk)
+    tmp.flush()
+    return size
 
 
 def _validate_extension(filename: str) -> str:
@@ -40,11 +55,13 @@ async def upload_pcap(
     ext = _validate_extension(filename)
 
     with tempfile.NamedTemporaryFile(suffix=ext, delete=False) as tmp:
-        content = await file.read()
-        if len(content) > MAX_FILE_SIZE:
-            raise HTTPException(status_code=413, detail="File too large (max 200MB)")
-        tmp.write(content)
         tmp_path = tmp.name
+        try:
+            size = await save_limited(file, tmp, MAX_FILE_SIZE, filename)
+        except HTTPException:
+            tmp.close()
+            os.unlink(tmp_path)
+            raise
 
     try:
         result = await process_pcap(
@@ -52,7 +69,7 @@ async def upload_pcap(
             filename=filename,
             db=db,
             expected_status=expected_status,
-            file_size_bytes=len(content),
+            file_size_bytes=size,
         )
         return result
     except Exception:
@@ -87,19 +104,18 @@ async def upload_pcap_batch(
         _validate_extension(f.filename or "capture.pcap")
 
     tmp_entries: list[tuple[str, str, int]] = []
+    total = 0
     try:
         for f in files:
             filename = f.filename or "capture.pcap"
             ext = os.path.splitext(filename)[1].lower()
-            content = await f.read()
-            if len(content) > MAX_FILE_SIZE:
-                raise HTTPException(
-                    status_code=413,
-                    detail=f"File too large (max 200MB): {filename}",
-                )
             with tempfile.NamedTemporaryFile(suffix=ext, delete=False) as tmp:
-                tmp.write(content)
-                tmp_entries.append((tmp.name, filename, len(content)))
+                tmp_entries.append((tmp.name, filename, 0))          # listed first so cleanup also covers a failed copy
+                size = await save_limited(f, tmp, MAX_FILE_SIZE, filename)
+            total += size
+            if total > MAX_BATCH_BYTES:
+                raise HTTPException(status_code=413, detail="The files together are too large (max 1GB per upload).")
+            tmp_entries[-1] = (tmp_entries[-1][0], filename, size)
 
         result = await process_pcap_batch(
             files=tmp_entries,

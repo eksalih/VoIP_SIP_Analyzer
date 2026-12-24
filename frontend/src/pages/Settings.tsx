@@ -29,7 +29,8 @@ export default function Settings() {
 
   // Arrow keys move between tabs, as in a standard tab list
   function onKey(e: React.KeyboardEvent, i: number) {
-    const next = e.key === "ArrowRight" ? (i + 1) % TABS.length : e.key === "ArrowLeft" ? (i + TABS.length - 1) % TABS.length : -1;
+    const next = e.key === "ArrowRight" ? (i + 1) % TABS.length : e.key === "ArrowLeft" ? (i + TABS.length - 1) % TABS.length
+      : e.key === "Home" ? 0 : e.key === "End" ? TABS.length - 1 : -1;
     if (next >= 0) { e.preventDefault(); setTab(TABS[next].id); refs.current[TABS[next].id]?.focus(); }
   }
 
@@ -42,7 +43,7 @@ export default function Settings() {
 
       <div className="settings-tabs" role="tablist" aria-label="Settings sections">
         {TABS.map((t, i) => (
-          <button key={t.id} role="tab" id={`tab-${t.id}`} aria-selected={tab === t.id} tabIndex={tab === t.id ? 0 : -1}
+          <button key={t.id} role="tab" id={`tab-${t.id}`} aria-controls="settings-panel" aria-selected={tab === t.id} tabIndex={tab === t.id ? 0 : -1}
                   ref={(el) => { refs.current[t.id] = el; }} className={tab === t.id ? "active" : ""}
                   onClick={() => setTab(t.id)} onKeyDown={(e) => onKey(e, i)}>
             {t.label}
@@ -50,6 +51,7 @@ export default function Settings() {
         ))}
       </div>
 
+      <div id="settings-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
       {tab === "extensions" ? (
         <ExtensionsTab />
       ) : loadError ? (
@@ -66,6 +68,7 @@ export default function Settings() {
       ) : (
         <SummaryTab data={data} onSaved={setData} onOpenNotifications={() => setTab("notifications")} />
       )}
+      </div>
     </div>
   );
 }

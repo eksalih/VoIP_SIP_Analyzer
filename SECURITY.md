@@ -28,8 +28,7 @@ We support the following versions with security updates and patches:
 If you discover a security vulnerability in Magicalsip, **please do not open a public issue**. Instead, report it confidentially to the security team.
 
 **Report vulnerabilities by:**
-- Email: security@github.com
-- Or use GitHub's private vulnerability reporting: [Security Advisories](https://github.com/eksalih/VoIP_SIP_Analyzer/security/advisories)
+- Use GitHub's private vulnerability reporting: [Security Advisories](https://github.com/eksalih/VoIP_SIP_Analyzer/security/advisories)
 
 **Please include:**
 - A clear description of the vulnerability
@@ -90,7 +89,7 @@ We will assess vulnerabilities based on:
 ### Dependency Vulnerabilities
 
 This project depends on:
-- **Backend:** Python with Flask and related packages
+- **Backend:** Python with FastAPI and related packages
 - **Frontend:** Node.js with React and TypeScript
 - **Database:** SQLite/PostgreSQL
 
