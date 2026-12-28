@@ -1,4 +1,4 @@
-FROM node:22-alpine AS build
+FROM node:22-alpine3.21 AS build
 
 # Vite bakes environment variables into the JS bundle at BUILD time, not
 # runtime, so this must be a build arg rather than a regular ENV var.
@@ -14,12 +14,13 @@ RUN npm ci
 COPY . .
 RUN npm run build
 
-FROM nginx:alpine
+# nginx that runs as a normal user (listens on 8080 inside the container)
+FROM nginxinc/nginx-unprivileged:1.27-alpine
 COPY --from=build /app/dist /usr/share/nginx/html
 COPY nginx.conf /etc/nginx/conf.d/default.conf
-EXPOSE 80
+EXPOSE 8080
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
-    CMD wget -q -O- http://localhost:80/ || exit 1
+    CMD wget -q -O- http://localhost:8080/ || exit 1
 
 CMD ["nginx", "-g", "daemon off;"]

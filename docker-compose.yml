@@ -8,8 +8,12 @@ services:
         # external binary dependency.
         INSTALL_TSHARK: "false"
     container_name: magicalsip-backend
+    # BIND_ADDRESS=127.0.0.1 in .env keeps the API reachable from this computer only (put a reverse proxy
+    # with HTTPS in front for anything else). The default listens on all interfaces, as before.
     ports:
-      - "8000:8000"
+      - "${BIND_ADDRESS:-0.0.0.0}:8000:8000"
+    security_opt:
+      - no-new-privileges:true
     env_file:
       - path: ./backend/.env
         required: false
@@ -30,6 +34,8 @@ services:
       - ADMIN_USERNAME=${ADMIN_USERNAME:-admin}
       - ADMIN_PASSWORD=${ADMIN_PASSWORD:-}
       - AUTH_SECRET=${AUTH_SECRET:-}
+      # Origins allowed to call the API from a browser. "*" (the default) suits a trusted LAN; for anything
+      # wider set it to the address you open the app on, e.g. CORS_ORIGINS=http://192.168.1.20:3000
       - CORS_ORIGINS=${CORS_ORIGINS:-*}
     volumes:
       - ./data:/app/data
@@ -51,12 +57,17 @@ services:
     container_name: magicalsip-capture
     profiles: ["capture"]
     command: ["python", "-m", "app.capture"]
-    # Host networking exposes the host's real NICs to the container; NET_RAW/NET_ADMIN allow sniffing.
+    # Host networking exposes the host's real NICs to the container. The process runs as an unprivileged
+    # user and keeps only CAP_NET_RAW, which is all that sniffing needs (NET_ADMIN is not required).
+    # If your host blocks this, set MAGICALSIP_RUN_AS_ROOT=true below to run as root as before.
     network_mode: host
     cap_add:
       - NET_RAW
-      - NET_ADMIN
+    security_opt:
+      - no-new-privileges:true
     environment:
+      - CAPTURE_KEEP_NET_RAW=true
+      - MAGICALSIP_RUN_AS_ROOT=${MAGICALSIP_RUN_AS_ROOT:-false}
       - DATABASE_URL=sqlite+aiosqlite:///./data/voip_analyzer.db
       - CAPTURE_SPOOL_DIR=/app/data/spool
       - CAPTURE_INTERFACE=${CAPTURE_INTERFACE:-eth1}
@@ -83,13 +94,15 @@ services:
         VITE_API_URL: ${VITE_API_URL:-http://localhost:8000}
     container_name: magicalsip-frontend
     ports:
-      - "3000:80"
+      - "${BIND_ADDRESS:-0.0.0.0}:3000:8080"
+    security_opt:
+      - no-new-privileges:true
     depends_on:
       backend:
         condition: service_healthy
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O-", "http://localhost:80/"]
+      test: ["CMD", "wget", "-q", "-O-", "http://localhost:8080/"]
       interval: 30s
       timeout: 5s
       retries: 3

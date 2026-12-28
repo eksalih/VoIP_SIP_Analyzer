@@ -34,7 +34,7 @@ build:
 test: test-backend
 
 test-backend:
-	cd backend && pip install -q -r requirements.txt --break-system-packages 2>/dev/null || pip install -q -r requirements.txt; \
+	cd backend && pip install -q -r requirements-dev.txt --break-system-packages 2>/dev/null || pip install -q -r requirements-dev.txt; \
 	pytest -v
 
 typecheck-frontend:

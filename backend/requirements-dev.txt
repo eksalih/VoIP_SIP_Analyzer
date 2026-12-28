@@ -1,0 +1,6 @@
+# Everything to run and test the project locally (the Docker image uses requirements.txt only)
+-r requirements.txt
+
+pytest==9.2.0
+pytest-asyncio==1.5.0
+httpx==0.28.1

@@ -14,7 +14,7 @@ cd VoIP_SIP_Analyzer
 # Backend
 cd backend
 cp .env.example .env
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 pytest -v                              # the whole backend suite should pass
 uvicorn app.main:app --reload --port 8000
 
