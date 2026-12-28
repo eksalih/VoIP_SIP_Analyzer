@@ -87,3 +87,45 @@ def test_login_throttle_eviction_keeps_recent_lockouts():
                 auth._failed_logins.pop(stale, None)
     assert len(auth._failed_logins) <= 5000
     auth._failed_logins.clear()
+
+
+@pytest.mark.asyncio
+async def test_summary_loop_always_runs_so_enabling_it_in_settings_takes_effect(monkeypatch):
+    import asyncio
+    from app import main
+    started = []
+
+    async def fake_loop(*a, **k):
+        started.append(1)
+        await asyncio.sleep(3600)
+
+    monkeypatch.setattr(main, "reports_loop", fake_loop)
+    monkeypatch.setenv("REPORT_SCHEDULE", "off")
+    async with main.lifespan(main.app):
+        await asyncio.sleep(0.05)
+    assert started                                   # started even though the schedule is off
+
+
+def test_summary_state_survives_an_unwritable_data_dir(tmp_path, monkeypatch):
+    from app.services import reports
+    monkeypatch.setenv("DATA_DIR", str(tmp_path / "missing" / "deeper"))
+    monkeypatch.setattr(reports.os, "makedirs", lambda *a, **k: (_ for _ in ()).throw(OSError("read-only")))
+    reports._fallback_state.clear()
+    reports._save_state({"sent": "2026-12-24"})
+    assert reports._load_state()["sent"] == "2026-12-24"      # remembered, so it is not re-sent every minute
+    reports._fallback_state.clear()
+
+
+@pytest.mark.asyncio
+async def test_failed_upload_leaves_no_temp_file(client, monkeypatch):
+    import glob, tempfile
+    from app.api import upload
+
+    async def boom(*a, **k):
+        raise RuntimeError("client went away")
+
+    monkeypatch.setattr(upload, "save_limited", boom)
+    before = set(glob.glob(tempfile.gettempdir() + "/tmp*.pcap"))
+    with pytest.raises(RuntimeError):
+        await client.post("/upload-pcap", files={"file": ("a.pcap", io.BytesIO(b"x" * 10), "application/octet-stream")})
+    assert set(glob.glob(tempfile.gettempdir() + "/tmp*.pcap")) == before

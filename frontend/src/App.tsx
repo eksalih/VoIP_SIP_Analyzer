@@ -41,7 +41,7 @@ export default function App() {
   // Restore the session from a saved token
   useEffect(() => {
     if (!getToken()) return;
-    api.me().then(setUser).catch(() => setToken(null)).finally(() => setChecking(false));
+    api.me().then(setUser).catch(() => { /* a 401 already signs out via AUTH_EXPIRED_EVENT; a network error keeps the saved token */ }).finally(() => setChecking(false));
   }, []);
 
   // The server rejected our token (expired / account disabled)

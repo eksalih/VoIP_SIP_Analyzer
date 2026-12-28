@@ -1,5 +1,5 @@
 import { Ext } from "../utils/extensions";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { api } from "../utils/api";
 import { formatDateTime, formatDuration, shortCallId } from "../utils/format";
 import StatusBadge from "../components/shared/StatusBadge";
@@ -74,7 +74,9 @@ export default function Dashboard({ onSelectCall, initialStatus = "ALL" }: Props
     }
   }, []);
 
+  const latestCalls = useRef(0);
   const loadCalls = useCallback(async () => {
+    const mine = ++latestCalls.current;       // a slower, older response must not overwrite a newer one
     setLoading(true);
     try {
       const data = await api.getCalls({
@@ -84,11 +86,11 @@ export default function Dashboard({ onSelectCall, initialStatus = "ALL" }: Props
         limit: 200,
         captureFileId: viewMode === "files" && selectedFileId ? selectedFileId : undefined,
       });
-      setCalls(data);
+      if (mine === latestCalls.current) setCalls(data);
     } catch {
-      setCalls([]);
+      if (mine === latestCalls.current) setCalls([]);
     } finally {
-      setLoading(false);
+      if (mine === latestCalls.current) setLoading(false);
     }
   }, [filter, vendorFilter, search, viewMode, selectedFileId]);
 

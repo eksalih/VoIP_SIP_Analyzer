@@ -70,9 +70,13 @@ async def amain(settings: CaptureSettings, config_error_delay: float = 30.0) -> 
         await service.run()
     except PermissionError:
         logger.error("Permission denied opening the interface: run as root or grant NET_RAW.")
+        write_status({"running": False, "interface": settings.interface,
+                      "error": "Permission denied opening the interface: the capture container needs the NET_RAW capability."})
         return 1
     except OSError as e:
         logger.error(f"Cannot capture on '{settings.interface}': {e}")
+        write_status({"running": False, "interface": settings.interface,
+                      "error": f"Cannot capture on '{settings.interface}': {str(e)[:160]}"})
         return 1
     logger.info(
         f"Capture stopped: {service.stats['packets']} packets, "

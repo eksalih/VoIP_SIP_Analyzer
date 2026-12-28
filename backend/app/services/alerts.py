@@ -94,7 +94,7 @@ async def evaluate_calls(session_factory: async_sessionmaker) -> int:
         # Copy what the rules need into plain values first: a rolled-back write (two workers
         # raising the same alert) expires ORM objects, and later calls must not trip over that.
         facts = [{
-            "id": c.id, "label": f"{_clean(c.caller)} → {_clean(c.called)}",
+            "id": c.id, "stamp": int(c.start_time.timestamp()) if c.start_time else 0, "label": f"{_clean(c.caller)} → {_clean(c.called)}",
             "talk": c.talk_duration or 0,
             "one_way": any(s.is_one_way for s in c.rtp_streams),
             "mos": call_mos(c.rtp_streams),
@@ -106,13 +106,13 @@ async def evaluate_calls(session_factory: async_sessionmaker) -> int:
                     db, kind="one_way_audio", severity="critical", call_id=f["id"],
                     title=f"One-way audio: {f['label']}",
                     detail="Only one direction carried audio during the call.",
-                    dedupe_key=f"one_way:{f['id']}")
+                    dedupe_key=f"one_way:{f['id']}:{f['stamp']}")
             if f["mos"] is not None and f["mos"] < warn:
                 created += await _raise(
                     db, kind="poor_quality", severity="critical" if f["mos"] < crit else "warning",
                     call_id=f["id"], mos=f["mos"], title=f"Poor call quality: {f['label']}",
                     detail=f"Estimated MOS {f['mos']:.1f} (loss and jitter on the RTP stream).",
-                    dedupe_key=f"quality:{f['id']}")
+                    dedupe_key=f"quality:{f['id']}:{f['stamp']}")
     return created
 
 

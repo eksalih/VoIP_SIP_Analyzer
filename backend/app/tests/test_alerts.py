@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 import pytest_asyncio
 from httpx import AsyncClient, ASGITransport
-from sqlalchemy import select
+from sqlalchemy import text, select
 
 from app.capture.status import write_status
 from app.db.database import engine, Base, AsyncSessionLocal
@@ -95,6 +95,19 @@ class TestCallRules:
         cid2 = await _add_call("awful", streams=[_stream(0, loss=8)])
         await evaluate_calls(AsyncSessionLocal)
         assert [x.severity for x in await _alerts() if x.call_id == cid2] == ["critical"]
+
+    @pytest.mark.asyncio
+    async def test_reused_call_id_after_clear_all_still_alerts(self):
+        first = await _add_call("bad1", streams=[_stream(0, loss=8)])
+        assert await evaluate_calls(AsyncSessionLocal) == 1
+        async with AsyncSessionLocal() as db:                       # "Clear all data" removes calls, SQLite hands out the id again
+            await db.execute(text("DELETE FROM rtp_streams")); await db.execute(text("DELETE FROM calls")); await db.commit()
+        second = await _add_call("bad2", streams=[_stream(0, loss=8)])
+        assert second == first
+        async with AsyncSessionLocal() as db:
+            (await db.get(Call, second)).start_time = _now() - timedelta(minutes=1)
+            await db.commit()
+        assert await evaluate_calls(AsyncSessionLocal) == 1
 
     @pytest.mark.asyncio
     async def test_one_way_audio_needs_real_talk_time(self):

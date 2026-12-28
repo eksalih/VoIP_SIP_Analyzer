@@ -31,7 +31,7 @@ async def replay_test(
         tmp_path = tmp.name
         try:
             await save_limited(file, tmp, MAX_FILE_SIZE, filename)
-        except HTTPException:
+        except BaseException:          # too large, client gone, disk full: never leave the temp file behind
             tmp.close()
             os.unlink(tmp_path)
             raise

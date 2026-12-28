@@ -165,7 +165,12 @@ def _state_path() -> str:
     return os.path.join(os.getenv("DATA_DIR", "./data"), "report_state.json")
 
 
+_fallback_state: dict = {}      # used when the state file cannot be written, so a send is not repeated every minute
+
+
 def _load_state() -> dict:
+    if _fallback_state:
+        return dict(_fallback_state)
     try:
         with open(_state_path()) as f:
             data = json.load(f)
@@ -175,11 +180,17 @@ def _load_state() -> dict:
 
 
 def _save_state(state: dict) -> None:
-    os.makedirs(os.path.dirname(_state_path()) or ".", exist_ok=True)
-    tmp = _state_path() + ".tmp"
-    with open(tmp, "w") as f:
-        json.dump(state, f)
-    os.replace(tmp, _state_path())
+    try:
+        os.makedirs(os.path.dirname(_state_path()) or ".", exist_ok=True)
+        tmp = _state_path() + ".tmp"
+        with open(tmp, "w") as f:
+            json.dump(state, f)
+        os.replace(tmp, _state_path())
+        _fallback_state.clear()
+    except OSError:
+        logger.exception("Could not save the summary schedule state; keeping it in memory until the next restart")
+        _fallback_state.clear()
+        _fallback_state.update(state)
 
 
 async def run_due_report(session_factory: async_sessionmaker, now: Optional[datetime] = None) -> Optional[dict]:

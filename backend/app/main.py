@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 
 from app.db.database import init_db, AsyncSessionLocal
 from app.services.notifications import refresh_all
-from app.services.reports import reports_loop, schedule as report_schedule
+from app.services.reports import reports_loop
 from app.services.alerts import alerts_interval, alerts_loop
 from app.services.retention import retention_loop
 from app.api import calls, analytics, upload, health, replay, capture_files, export, auth, users, capture, overview, alerts, notifications, reports, extensions, settings as settings_api
@@ -21,9 +21,7 @@ async def lifespan(app: FastAPI):
         retention_loop(AsyncSessionLocal, float(os.getenv("RETENTION_INTERVAL_SECONDS", 3600)))
     )
     alert_task = asyncio.create_task(alerts_loop(AsyncSessionLocal, alerts_interval()))   # checks the on/off switch itself
-    report_task = None
-    if report_schedule() != "off":
-        report_task = asyncio.create_task(reports_loop(AsyncSessionLocal, 60))
+    report_task = asyncio.create_task(reports_loop(AsyncSessionLocal, 60))      # does nothing while the schedule is off
     try:
         yield
     finally:

@@ -39,8 +39,8 @@ export default function CommandBar({ allowedPages, onNavigate, onOpenCall, onClo
   useEffect(() => {
     const term = q.trim();
     setFailed(false);
+    const mine = ++latest.current;            // also invalidates a response still on its way for the old text
     if (term.length < 2) { setCalls([]); return; }
-    const mine = ++latest.current;
     const t = setTimeout(() => {
       // A typed name finds the extensions that carry it, so "recep" finds Reception's calls too
       const wanted = term.toLowerCase();
