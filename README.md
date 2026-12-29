@@ -149,7 +149,7 @@ Everything works with the defaults. Set options in the `.env` file in the projec
 | `LIVE_RECORDING_ENABLED` | `true` | Record live calls |
 | `CORS_ORIGINS` | `*` | Web addresses allowed to call the API from a browser; set your own address if the API is reachable from other networks |
 | `BIND_ADDRESS` | `0.0.0.0` | Set to `127.0.0.1` to make the app reachable only from the computer it runs on (for example behind a reverse proxy that adds HTTPS) |
-| `MAGICALSIP_RUN_AS_ROOT` | `false` | The containers run as an unprivileged user; set `true` only if your host blocks that and you need the old root behaviour |
+| `MAGICALSIP_RUN_AS_ROOT` | `true` | The containers run as root, which suits a single dedicated server. Set `false` to run them as an unprivileged user (needs a host that allows it) |
 | `SAVE_CALL_AUDIO` | `false` | Also rebuild audio from uploaded PCAP files |
 | `AUDIO_FORMAT` | `flac` | Recording format: `flac` (lossless, about half the size) or `wav` |
 | `DATABASE_URL` | SQLite | Use PostgreSQL instead, for example `postgresql+asyncpg://USER:PASSWORD@HOST:5432/DBNAME` |

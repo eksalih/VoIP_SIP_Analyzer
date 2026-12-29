@@ -37,6 +37,9 @@ services:
       # Origins allowed to call the API from a browser. "*" (the default) suits a trusted LAN; for anything
       # wider set it to the address you open the app on, e.g. CORS_ORIGINS=http://192.168.1.20:3000
       - CORS_ORIGINS=${CORS_ORIGINS:-*}
+      # Containers run as root by default, which suits a single dedicated server and keeps the data folder
+      # usable by both the API and the capture container. Set to false to run them as an unprivileged user.
+      - MAGICALSIP_RUN_AS_ROOT=${MAGICALSIP_RUN_AS_ROOT:-true}
     volumes:
       - ./data:/app/data
     restart: unless-stopped
@@ -59,7 +62,7 @@ services:
     command: ["python", "-m", "app.capture"]
     # Host networking exposes the host's real NICs to the container. The process runs as an unprivileged
     # user and keeps only CAP_NET_RAW, which is all that sniffing needs (NET_ADMIN is not required).
-    # If your host blocks this, set MAGICALSIP_RUN_AS_ROOT=true below to run as root as before.
+    # Runs as root by default (MAGICALSIP_RUN_AS_ROOT=true); set it to false in .env for the unprivileged mode.
     network_mode: host
     cap_add:
       - NET_RAW
@@ -67,7 +70,7 @@ services:
       - no-new-privileges:true
     environment:
       - CAPTURE_KEEP_NET_RAW=true
-      - MAGICALSIP_RUN_AS_ROOT=${MAGICALSIP_RUN_AS_ROOT:-false}
+      - MAGICALSIP_RUN_AS_ROOT=${MAGICALSIP_RUN_AS_ROOT:-true}
       - DATABASE_URL=sqlite+aiosqlite:///./data/voip_analyzer.db
       - CAPTURE_SPOOL_DIR=/app/data/spool
       - CAPTURE_INTERFACE=${CAPTURE_INTERFACE:-eth1}
