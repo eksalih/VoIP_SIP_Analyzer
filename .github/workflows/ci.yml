@@ -39,6 +39,26 @@ jobs:
         working-directory: backend
         run: pytest -v app/tests/test_vendor_fixtures.py --tb=short
 
+  production-requirements:
+    name: App starts with production requirements only
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # The Docker image installs requirements.txt without the test packages; this catches a runtime
+      # dependency that was filed under requirements-dev.txt by mistake.
+      - name: Install production requirements and import the app
+        working-directory: backend
+        env:
+          DATA_DIR: /tmp/magicalsip-ci
+          DATABASE_URL: sqlite+aiosqlite:////tmp/magicalsip-ci/ci.db
+        run: |
+          mkdir -p /tmp/magicalsip-ci
+          pip install -r requirements.txt
+          python -c "import app.main, app.capture.__main__"
+
   frontend-build:
     name: Frontend build & typecheck
     runs-on: ubuntu-latest

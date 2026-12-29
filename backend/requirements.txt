@@ -24,3 +24,6 @@ tzdata
 
 # Encrypts the webhook address and mail password saved in the app
 cryptography>=42
+
+# HTTP client used at runtime to send webhook, Slack and Teams notifications
+httpx==0.28.1
