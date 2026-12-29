@@ -36,7 +36,7 @@ ENV PATH="/opt/venv/bin:$PATH" \
 
 WORKDIR /app
 COPY . .
-RUN mkdir -p /app/data && chown -R app:app /app/data && chmod +x /app/docker-entrypoint.sh
+RUN mkdir -p /app/data && chown -R app:app /app/data && sed -i 's/\r$//' /app/docker-entrypoint.sh && chmod +x /app/docker-entrypoint.sh
 
 EXPOSE 8000
 
