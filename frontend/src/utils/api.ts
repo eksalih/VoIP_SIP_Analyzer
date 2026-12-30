@@ -1,4 +1,4 @@
-import type { Call, Analytics, UploadResult, BatchUploadResult, CaptureFile, AuthUser, AdminUser, AuditEntry, CaptureStatus, Overview, AlertItem, SettingsResponse, ChannelList, ChannelInput, NotificationChannel, ReportPreview, NotificationTestResult } from "../types";
+import type { Call, Analytics, UploadResult, BatchUploadResult, CaptureFile, AuthUser, AdminUser, AuditEntry, CaptureStatus, Overview, AlertItem, SettingsResponse, ChannelList, ChannelInput, NotificationChannel, ReportPreview, NotificationTestResult, FollowupCaller } from "../types";
 import { AUTH_EXPIRED_EVENT, getToken, setToken } from "./auth";
 
 const BASE = import.meta.env.VITE_API_URL || "http://localhost:8000";
@@ -39,6 +39,11 @@ export const api = {
   getCaptureStatus: () => apiFetch<CaptureStatus>("/capture/status"),
 
   getAlerts: (status: "open" | "all") => apiFetch<AlertItem[]>(`/alerts?status=${status}`),
+
+  getFollowups: (days: number) => apiFetch<{ days: number; callers: FollowupCaller[] }>(`/followups?days=${days}`),
+
+  markFollowupsDone: (callIds: number[]) =>
+    apiFetch<{ marked: number }>("/followups/done", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ call_ids: callIds }) }),
 
   getAlertCount: () => apiFetch<{ open: number }>("/alerts/count"),
 

@@ -8,7 +8,7 @@ import { useDialogFocus } from "../../utils/useDialogFocus";
 import { useExtensionNames, useExtLabel } from "../../utils/extensions";
 
 export const PAGE_LABELS: Record<Page, string> = {
-  overview: "Overview", dashboard: "Call Log", live: "Live Calls", alerts: "Alerts", analytics: "Analytics",
+  overview: "Overview", dashboard: "Call Log", live: "Live Calls", followup: "Follow-up", alerts: "Alerts", analytics: "Analytics",
   replay: "Replay Test", users: "Users", settings: "Settings", audit: "Audit Log",
 };
 

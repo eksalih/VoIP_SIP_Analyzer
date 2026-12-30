@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import Overview from "./pages/Overview";
+import Followups from "./pages/Followups";
 import Dashboard from "./pages/Dashboard";
 import CallDetail from "./pages/CallDetail";
 import Analytics from "./pages/Analytics";
@@ -19,7 +20,7 @@ import { ExtensionNamesProvider } from "./utils/extensions";
 import type { AuthUser, CallStatus } from "./types";
 import "./App.css";
 
-export type Page = "overview" | "alerts" | "settings" | "dashboard" | "live" | "analytics" | "replay" | "users" | "audit";
+export type Page = "overview" | "followup" | "alerts" | "settings" | "dashboard" | "live" | "analytics" | "replay" | "users" | "audit";
 
 export default function App() {
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -78,7 +79,7 @@ export default function App() {
   }
 
   // Pages a role may not use are never offered; fall back to the call log.
-  const allowed: Page[] = ["overview", "dashboard", "live"];
+  const allowed: Page[] = ["overview", "dashboard", "live", "followup"];
   if (can(user, "calls.view_all")) allowed.push("alerts", "analytics");
   if (can(user, "analysis.use")) allowed.push("replay");
   if (can(user, "users.manage")) allowed.push("users", "settings");
@@ -114,6 +115,7 @@ export default function App() {
           {current === "live" && selectedCallId !== null && (
             <CallDetail callId={selectedCallId} onBack={() => setSelectedCallId(null)} />
           )}
+          {current === "followup" && <Followups onSelectCall={(id) => { setSelectedCallId(id); setPage("dashboard"); }} />}
           {current === "alerts" && (
             <Alerts
               onChanged={refreshAlertCount}

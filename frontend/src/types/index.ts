@@ -214,3 +214,13 @@ export interface ChannelInput {
 }
 export interface ReportPreview { subject: string; body: string; }
 export interface NotificationTestResult { configured: boolean; channels: Record<string, "ok" | "failed">; errors: Record<string, string>; }
+
+export interface FollowupCaller {
+  caller: string;
+  caller_name: string | null;
+  count: number;
+  last_missed: string;
+  latest_call_id: number;
+  call_ids: number[];
+  extensions: { extension: string; name: string | null }[];
+}

@@ -19,6 +19,7 @@ const NAV_ITEMS: { id: Page; label: string }[] = [
   { id: "overview",  label: "Overview" },
   { id: "dashboard", label: "Call Log" },
   { id: "live",      label: "Live Calls" },
+  { id: "followup",  label: "Follow-up" },
   { id: "alerts",    label: "Alerts" },
   { id: "analytics", label: "Analytics" },
   { id: "replay",    label: "Replay Test" },
