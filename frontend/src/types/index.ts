@@ -224,3 +224,20 @@ export interface FollowupCaller {
   call_ids: number[];
   extensions: { extension: string; name: string | null }[];
 }
+
+export interface Department {
+  id: number;
+  name: string;
+  extensions: string[];
+  mos_warn: number | null;
+  mos_crit: number | null;
+  one_way_min_seconds: number | null;
+}
+
+export interface DepartmentInput {
+  name: string;
+  extensions: string;
+  mos_warn: number | null;
+  mos_crit: number | null;
+  one_way_min_seconds: number | null;
+}

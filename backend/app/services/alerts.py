@@ -31,6 +31,7 @@ from sqlalchemy.orm import selectinload
 from app.capture.status import read_status
 from app.models.alert import Alert
 from app.models.call import Call, CallStatus
+from app.models.department import Department
 from app.services.app_settings import get as cfg
 from app.services.notifications import deliver_pending, refresh_all
 from app.services.quality import call_mos
@@ -93,7 +94,20 @@ async def evaluate_calls(session_factory: async_sessionmaker) -> int:
         )).scalars().all()
         # Copy what the rules need into plain values first: a rolled-back write (two workers
         # raising the same alert) expires ORM objects, and later calls must not trip over that.
+        depts = (await db.execute(select(Department))).scalars().all()
+        by_ext = {e: d for d in depts for e in d.extension_list}
+
+        def limits(c):
+            d = by_ext.get(c.called) or by_ext.get(c.caller)      # the department of whoever was rung, else of the caller
+            if d is None:
+                return warn, crit, min_talk, ""
+            return (d.mos_warn if d.mos_warn is not None else warn,
+                    d.mos_crit if d.mos_crit is not None else crit,
+                    d.one_way_min_seconds if d.one_way_min_seconds is not None else min_talk,
+                    f" [{_clean(d.name)}]")
+
         facts = [{
+            "limits": limits(c),
             "id": c.id, "stamp": int(c.start_time.timestamp()) if c.start_time else 0, "label": f"{_clean(c.caller)} → {_clean(c.called)}",
             "talk": c.talk_duration or 0,
             "one_way": any(s.is_one_way for s in c.rtp_streams),
@@ -101,16 +115,17 @@ async def evaluate_calls(session_factory: async_sessionmaker) -> int:
         } for c in calls]
 
         for f in facts:
-            if f["one_way"] and f["talk"] >= min_talk:
+            lim_warn, lim_crit, lim_talk, tag = f["limits"]
+            if f["one_way"] and f["talk"] >= lim_talk:
                 created += await _raise(
                     db, kind="one_way_audio", severity="critical", call_id=f["id"],
-                    title=f"One-way audio: {f['label']}",
+                    title=f"One-way audio: {f['label']}{tag}",
                     detail="Only one direction carried audio during the call.",
                     dedupe_key=f"one_way:{f['id']}:{f['stamp']}")
-            if f["mos"] is not None and f["mos"] < warn:
+            if f["mos"] is not None and f["mos"] < lim_warn:
                 created += await _raise(
-                    db, kind="poor_quality", severity="critical" if f["mos"] < crit else "warning",
-                    call_id=f["id"], mos=f["mos"], title=f"Poor call quality: {f['label']}",
+                    db, kind="poor_quality", severity="critical" if f["mos"] < lim_crit else "warning",
+                    call_id=f["id"], mos=f["mos"], title=f"Poor call quality: {f['label']}{tag}",
                     detail=f"Estimated MOS {f['mos']:.1f} (loss and jitter on the RTP stream).",
                     dedupe_key=f"quality:{f['id']}:{f['stamp']}")
     return created

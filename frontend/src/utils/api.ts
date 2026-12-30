@@ -1,4 +1,4 @@
-import type { Call, Analytics, UploadResult, BatchUploadResult, CaptureFile, AuthUser, AdminUser, AuditEntry, CaptureStatus, Overview, AlertItem, SettingsResponse, ChannelList, ChannelInput, NotificationChannel, ReportPreview, NotificationTestResult, FollowupCaller } from "../types";
+import type { Call, Analytics, UploadResult, BatchUploadResult, CaptureFile, AuthUser, AdminUser, AuditEntry, CaptureStatus, Overview, AlertItem, SettingsResponse, ChannelList, ChannelInput, NotificationChannel, ReportPreview, NotificationTestResult, FollowupCaller, Department, DepartmentInput } from "../types";
 import { AUTH_EXPIRED_EVENT, getToken, setToken } from "./auth";
 
 const BASE = import.meta.env.VITE_API_URL || "http://localhost:8000";
@@ -59,6 +59,14 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ values }),
     }),
+
+  getDepartments: () => apiFetch<{ departments: Department[] }>("/departments"),
+
+  saveDepartment: (id: number | null, body: DepartmentInput) => apiFetch<Department>(
+    id === null ? "/departments" : `/departments/${id}`,
+    { method: id === null ? "POST" : "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+
+  deleteDepartment: (id: number) => apiFetch<void>(`/departments/${id}`, { method: "DELETE" }),
 
   getExtensions: () => apiFetch<{ extensions: { extension: string; name: string }[] }>("/extensions"),
 
