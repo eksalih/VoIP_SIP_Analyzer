@@ -24,7 +24,7 @@ async function apiFetch<T>(path: string, opts?: RequestInit): Promise<T> {
 }
 
 export const api = {
-  getCalls: (params?: { status?: string; search?: string; limit?: number; captureFileId?: number; vendor?: string; source?: string }) => {
+  getCalls: (params?: { status?: string; search?: string; limit?: number; captureFileId?: number; vendor?: string; source?: string; afterHours?: boolean }) => {
     const q = new URLSearchParams();
     if (params?.status) q.set("status", params.status);
     if (params?.search) q.set("search", params.search);
@@ -32,6 +32,7 @@ export const api = {
     if (params?.captureFileId) q.set("capture_file_id", String(params.captureFileId));
     if (params?.vendor) q.set("vendor", params.vendor);
     if (params?.source) q.set("source", params.source);
+    if (params?.afterHours) q.set("after_hours", "true");
     return apiFetch<Call[]>(`/calls?${q.toString()}`);
   },
 

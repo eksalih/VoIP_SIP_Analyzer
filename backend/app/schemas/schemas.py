@@ -2,6 +2,7 @@ from pydantic import BaseModel, ConfigDict, computed_field
 from datetime import datetime
 from typing import Optional
 from app.models.call import CallStatus
+from app.services.business_hours import is_after_hours
 
 
 class SIPEventSchema(BaseModel):
@@ -54,6 +55,11 @@ class CallSchema(BaseModel):
     # (the Live Calls page), where it is worked out from the media seen so far.
     mos: Optional[float] = None
     created_at: Optional[datetime] = None
+
+    @computed_field
+    @property
+    def after_hours(self) -> bool:
+        return is_after_hours(self.start_time)
 
 
 class CallDetailSchema(CallSchema):

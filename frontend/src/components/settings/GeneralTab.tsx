@@ -4,16 +4,19 @@ import type { SettingsResponse } from "../../types";
 import { Check, Field } from "./SettingsField";
 
 const KEYS = ["NOTIFY_BASE_URL", "ALERT_MOS_WARN", "ALERT_MOS_CRIT", "ALERT_ONE_WAY_MIN_SECONDS",
-  "RECORDINGS_RETENTION_DAYS", "RECORDINGS_MAX_GB"] as const;
+  "RECORDINGS_RETENTION_DAYS", "RECORDINGS_MAX_GB", "BUSINESS_DAYS", "BUSINESS_START", "BUSINESS_END", "BUSINESS_TIMEZONE"] as const;
+const DAYS: [string, string][] = [["mon", "Mon"], ["tue", "Tue"], ["wed", "Wed"], ["thu", "Thu"], ["fri", "Fri"], ["sat", "Sat"], ["sun", "Sun"]];
 const DEFAULTS: Record<string, string> = {
   ALERT_MOS_WARN: "3.6", ALERT_MOS_CRIT: "3.1", ALERT_ONE_WAY_MIN_SECONDS: "5",
   RECORDINGS_RETENTION_DAYS: "180", RECORDINGS_MAX_GB: "0",
+  BUSINESS_DAYS: "mon,tue,wed,thu,fri", BUSINESS_START: "09:00", BUSINESS_END: "17:00", BUSINESS_TIMEZONE: "UTC",
 };
 
 function initial(s: SettingsResponse) {
   const f: Record<string, string> = {};
   for (const k of KEYS) f[k] = s.settings[k]?.value || DEFAULTS[k] || "";
   f.ALERTS_ENABLED = (s.settings.ALERTS_ENABLED?.value || "true") === "false" ? "false" : "true";
+  f.BUSINESS_HOURS_ENABLED = s.settings.BUSINESS_HOURS_ENABLED?.value === "true" ? "true" : "false";
   return f;
 }
 
@@ -29,7 +32,7 @@ export default function GeneralTab({ data, onSaved }: { data: SettingsResponse; 
   async function save() {
     setBusy(true); setError(null); setNote(null);
     const values: Record<string, string | boolean> = {};
-    for (const k of Object.keys(form)) if (form[k] !== saved[k]) values[k] = k === "ALERTS_ENABLED" ? form[k] === "true" : form[k];
+    for (const k of Object.keys(form)) if (form[k] !== saved[k]) values[k] = k === "ALERTS_ENABLED" || k === "BUSINESS_HOURS_ENABLED" ? form[k] === "true" : form[k];
     try {
       const s = await api.saveSettings(values);
       const f = initial(s);
@@ -56,6 +59,38 @@ export default function GeneralTab({ data, onSaved }: { data: SettingsResponse; 
             <input className="search-input" inputMode="numeric" value={form.ALERT_ONE_WAY_MIN_SECONDS} onChange={(e) => set("ALERT_ONE_WAY_MIN_SECONDS", e.target.value)} />
           </Field>
         </div>
+      </div>
+
+      <div className="ov-panel settings-form">
+        <h3>Business hours</h3>
+        <Check label="Flag calls outside business hours" help="Adds an After hours filter to the call log and counts them in the overview and the scheduled summary."
+               checked={form.BUSINESS_HOURS_ENABLED === "true"} onChange={(v) => set("BUSINESS_HOURS_ENABLED", v ? "true" : "false")} />
+        {form.BUSINESS_HOURS_ENABLED === "true" && (
+          <>
+            <fieldset className="day-picker">
+              <legend className="form-label">Working days</legend>
+              {DAYS.map(([d, label]) => (
+                <Check key={d} label={label} checked={form.BUSINESS_DAYS.split(",").includes(d)}
+                       onChange={(on) => {
+                         const cur = new Set(form.BUSINESS_DAYS.split(",").filter(Boolean));
+                         on ? cur.add(d) : cur.delete(d);
+                         set("BUSINESS_DAYS", DAYS.map(([x]) => x).filter((x) => cur.has(x)).join(","));
+                       }} />
+              ))}
+            </fieldset>
+            <div className="field-grid field-grid-gap">
+              <Field label="Opens">
+                <input className="search-input" type="time" value={form.BUSINESS_START} onChange={(e) => set("BUSINESS_START", e.target.value)} />
+              </Field>
+              <Field label="Closes" help="Set it earlier than the opening time for an overnight shift.">
+                <input className="search-input" type="time" value={form.BUSINESS_END} onChange={(e) => set("BUSINESS_END", e.target.value)} />
+              </Field>
+              <Field label="Time zone" help="For example Asia/Dubai.">
+                <input className="search-input" value={form.BUSINESS_TIMEZONE} onChange={(e) => set("BUSINESS_TIMEZONE", e.target.value)} />
+              </Field>
+            </div>
+          </>
+        )}
       </div>
 
       <div className="ov-panel settings-form">

@@ -9,7 +9,7 @@ from typing import Optional
 from app.api.auth import require
 from app.db.database import get_db
 from app.models.user import User
-from app.services import audit
+from app.services import audit, business_hours
 from app.services.permissions import call_scope, can_access_call, has_permission
 from app.models.call import Call
 from app.models.sip_event import SIPEvent
@@ -23,6 +23,8 @@ from app.services.audio_storage import (
 
 router = APIRouter()
 
+SCAN_LIMIT = 50000   # most recent calls looked at when filtering by business hours
+
 
 @router.get("", response_model=list[CallSchema])
 async def list_calls(
@@ -33,6 +35,7 @@ async def list_calls(
     capture_file_id: Optional[int] = Query(None, description="Filter to calls from a single uploaded capture file"),
     vendor: Optional[str] = Query(None, description="Filter to calls from a detected vendor, e.g. Yeastar"),
     source: Optional[str] = Query(None, description="'live' (capture service) or 'upload' (PCAP file)"),
+    after_hours: bool = Query(False, description="Only calls outside business hours (needs business hours turned on)"),
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require("calls.view_all", "calls.view_own")),
 ):
@@ -60,6 +63,16 @@ async def list_calls(
             (Call.called.ilike(f"%{search}%")) |
             (Call.call_id.ilike(f"%{search}%"))
         )
+
+    rules = business_hours.load() if after_hours else None
+    if after_hours:
+        if rules is None:
+            return []
+        # Business hours depend on a time zone, so work out the matching ids here and page over them.
+        ids = [i for i, st in (await db.execute(q.with_only_columns(Call.id, Call.start_time).limit(SCAN_LIMIT))).all()
+               if business_hours.is_after_hours(st, rules)]
+        q = select(Call).where(Call.id.in_(ids[skip:skip + limit])).order_by(Call.start_time.desc())
+        skip = 0
 
     live_only = bool(status) and status.upper() == "IN_PROGRESS"
     if live_only:

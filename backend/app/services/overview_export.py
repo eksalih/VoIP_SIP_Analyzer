@@ -31,6 +31,8 @@ def _rows(o: dict) -> list[tuple[str, object]]:
         rows.append(("Average talk time", _talk(o["avg_talk_seconds"])))
     if o["recordings"]["count"]:
         rows.append(("Recordings", o["recordings"]["count"]))
+    if o.get("after_hours") is not None:
+        rows.append(("After hours", o["after_hours"]))
     return rows
 
 

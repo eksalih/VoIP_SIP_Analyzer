@@ -11,6 +11,7 @@ const SECTION_LABELS: Record<string, string> = {
   most_missed: "Most missed extensions",
   recordings: "Number of recordings",
   alerts: "Alerts raised",
+  after_hours: "Calls outside business hours",
 };
 const KEYS = ["REPORT_SCHEDULE", "REPORT_HOUR", "REPORT_TIMEZONE", "REPORT_TOP_N"] as const;
 const DEFAULTS: Record<string, string> = { REPORT_SCHEDULE: "off", REPORT_HOUR: "8", REPORT_TIMEZONE: "UTC", REPORT_TOP_N: "5" };

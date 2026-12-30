@@ -1421,3 +1421,10 @@ kbd {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* business hours */
+.check-inline { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; font-size: 13px; color: var(--text-2, var(--text)); }
+.after-hours-tag { margin-left: 8px; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--blue); background: var(--blue-bg); border: 1px solid var(--blue-line); white-space: nowrap; }
+.day-picker { border: 0; padding: 0; margin: 14px 0 4px; display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.day-picker legend { padding: 0; margin-bottom: 6px; }
+@media (max-width: 767.98px) { .check-inline { min-height: 44px; } }

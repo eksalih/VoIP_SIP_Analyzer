@@ -26,6 +26,7 @@ from app.db.database import get_db
 from app.models.call import Call, CallStatus
 from app.models.extension_name import ExtensionName
 from app.models.user import User
+from app.services import business_hours
 from app.services.audio_storage import resolve_audio_path
 from app.services.permissions import call_scope, has_permission
 
@@ -139,7 +140,11 @@ async def compute_overview(db: AsyncSession, user: Optional[User], hours: int, *
     talk = []
     recordings = []
 
+    rules = business_hours.load()
+    after = 0
     for status, start, caller, called, talk_s, audio in rows:
+        if rules is not None and business_hours.is_after_hours(start, rules):
+            after += 1
         key = status.value if hasattr(status, "value") else str(status)
         by_status[key] += 1
 
@@ -198,6 +203,7 @@ async def compute_overview(db: AsyncSession, user: Optional[User], hours: int, *
         "busiest_extensions": [{"extension": e, "name": names.get(e), "calls": n} for e, n in busy.most_common(5)],
         "most_missed_extensions": [{"extension": e, "name": names.get(e), "missed": n} for e, n in missed.most_common(5)],
         "recordings": {"count": len(recordings)},
+        "after_hours": after if rules is not None else None,     # None while business hours are off
     }
     # Disk usage is only meaningful (and only shown) to people who can see every call.
     if view_all:

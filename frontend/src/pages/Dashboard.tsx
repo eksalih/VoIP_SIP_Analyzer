@@ -38,6 +38,7 @@ export default function Dashboard({ onSelectCall, initialStatus = "ALL" }: Props
   const [loading, setLoading] = useState(true);
   const [filesLoading, setFilesLoading] = useState(true);
   const [filter, setFilter] = useState<CallStatus | "ALL">(initialStatus);
+  const [afterHours, setAfterHours] = useState(false);
   const [vendorFilter, setVendorFilter] = useState<string>("ALL");
   const [search, setSearch] = useState("");
   const [viewMode, setViewMode] = useState<ViewMode>(viewAll && initialStatus === "ALL" ? "files" : "all");
@@ -83,6 +84,7 @@ export default function Dashboard({ onSelectCall, initialStatus = "ALL" }: Props
         status: filter !== "ALL" ? filter : undefined,
         vendor: vendorFilter !== "ALL" ? vendorFilter : undefined,
         search: search || undefined,
+        afterHours,
         limit: 200,
         captureFileId: viewMode === "files" && selectedFileId ? selectedFileId : undefined,
       });
@@ -92,7 +94,7 @@ export default function Dashboard({ onSelectCall, initialStatus = "ALL" }: Props
     } finally {
       if (mine === latestCalls.current) setLoading(false);
     }
-  }, [filter, vendorFilter, search, viewMode, selectedFileId]);
+  }, [filter, vendorFilter, search, afterHours, viewMode, selectedFileId]);
 
   useEffect(() => { loadFiles(); }, [loadFiles]);
   useEffect(() => { loadCalls(); }, [loadCalls]);
@@ -283,6 +285,10 @@ export default function Dashboard({ onSelectCall, initialStatus = "ALL" }: Props
             ))}
           </select>
         )}
+        <label className="check check-inline" title="Calls outside the business hours set in Settings">
+          <input type="checkbox" checked={afterHours} onChange={(e) => setAfterHours(e.target.checked)} />
+          <span>After hours only</span>
+        </label>
         <input
           className="search-input"
           placeholder="Search caller, called, or Call-ID…"
@@ -336,7 +342,7 @@ export default function Dashboard({ onSelectCall, initialStatus = "ALL" }: Props
                   <td>
                     <VendorBadge vendor={call.vendor} category={call.vendor_category} />
                   </td>
-                  <td>{formatDateTime(call.start_time)}</td>
+                  <td>{formatDateTime(call.start_time)}{call.after_hours && <span className="after-hours-tag" title="Outside business hours">After hours</span>}</td>
                   <td>{formatDuration(call.ring_duration)}</td>
                   <td>{formatDuration(call.talk_duration)}</td>
                   <td><StatusBadge status={call.status} /></td>

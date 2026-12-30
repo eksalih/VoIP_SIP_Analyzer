@@ -139,6 +139,7 @@ export default function Overview({ onOpenCallLog, alertCount = 0 }: {
               <span className="kpi-label">Calls</span>
               <Trend now={data.total} before={data.previous?.total} goodWhen="none" />
               {others && <span className="kpi-meta">{others}</span>}
+              {data.after_hours != null && data.after_hours > 0 && <span className="kpi-meta">{data.after_hours} after hours</span>}
             </button>
             <button className="kpi-card kpi-link answered" onClick={() => onOpenCallLog("ANSWERED")} title="Show answered calls" aria-label={`Answered, ${data.answered}. Show answered calls.`}>
               <span className="kpi-value">{data.answered}</span>

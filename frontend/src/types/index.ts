@@ -34,6 +34,7 @@ export interface RTPStream {
 
 export interface Call {
   id: number;
+  after_hours?: boolean;
   capture_file_id: number | null;
   call_id: string;
   caller: string | null;
@@ -179,6 +180,7 @@ export interface Overview {
   busiest_extensions: { extension: string; calls: number }[];
   most_missed_extensions: { extension: string; missed: number }[];
   recordings: { count: number; bytes?: number; missing?: number };
+  after_hours: number | null;
   previous?: { total: number; answered: number; missed: number; answer_rate: number | null };
 }
 

@@ -122,6 +122,8 @@ async def build_report(session_factory: async_sessionmaker, period: str) -> tupl
                 lines.append("Most missed: " + ", ".join(f"{ext_label(e)} ({e['missed']})" for e in o["most_missed_extensions"][:n]))
             if "recordings" in want and o["recordings"]["count"]:
                 lines.append(f"Recordings: {o['recordings']['count']}")
+    if "after_hours" in want and o.get("after_hours") is not None and o["total"]:
+        lines.append(f"After hours: {o['after_hours']} of {o['total']} calls")
     if "alerts" in want:
         counts = {sev: c for sev, c in raised}
         total_alerts = sum(counts.values())

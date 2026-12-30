@@ -27,7 +27,8 @@ from app.services.security import _secret
 
 logger = logging.getLogger(__name__)
 
-REPORT_SECTIONS = ("calls", "answer_rate", "talk_time", "busiest", "most_missed", "recordings", "alerts")
+REPORT_SECTIONS = ("calls", "answer_rate", "talk_time", "busiest", "most_missed", "recordings", "alerts", "after_hours")
+WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
 
 @dataclass(frozen=True)
@@ -55,6 +56,12 @@ SPECS: dict[str, Spec] = {
     "REPORT_TIMEZONE": Spec("timezone"),
     "REPORT_SECTIONS": Spec("sections"),
     "REPORT_TOP_N": Spec("int", low=1, high=5),
+    # business hours: calls outside them are flagged "after hours"
+    "BUSINESS_HOURS_ENABLED": Spec("bool"),
+    "BUSINESS_DAYS": Spec("days"),
+    "BUSINESS_START": Spec("clock"),
+    "BUSINESS_END": Spec("clock"),
+    "BUSINESS_TIMEZONE": Spec("timezone"),
 }
 
 _cache: dict[str, str] = {}          # decrypted values saved in the app
@@ -174,6 +181,19 @@ def _normalise(name: str, spec: Spec, raw) -> str:
         except (ZoneInfoNotFoundError, ValueError):
             raise SettingsError(f"{name} is not a known time zone, for example Asia/Dubai")
         return text
+    if k == "days":
+        items = [a.strip().lower() for a in text.split(",") if a.strip()]
+        bad = [a for a in items if a not in WEEKDAYS]
+        if bad:
+            raise SettingsError(f"{name} has unknown days: {', '.join(bad)}")
+        if not items:
+            raise SettingsError(f"{name} needs at least one day")
+        return ",".join(d for d in WEEKDAYS if d in items)
+    if k == "clock":
+        m = re.match(r"^(\d{1,2}):(\d{2})$", text)
+        if not m or int(m.group(1)) > 23 or int(m.group(2)) > 59:
+            raise SettingsError(f"{name} must be a time like 09:00")
+        return f"{int(m.group(1)):02d}:{m.group(2)}"
     if k == "sections":
         items = [a.strip() for a in text.split(",") if a.strip()]
         bad = [a for a in items if a not in REPORT_SECTIONS]
