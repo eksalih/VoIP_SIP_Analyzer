@@ -3,6 +3,12 @@ import { AUTH_EXPIRED_EVENT, getToken, setToken } from "./auth";
 
 const BASE = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
+/** WebSocket address of an API path (same host as the API, ws or wss to match). */
+export function wsUrl(path: string): string {
+  const base = BASE.startsWith("http") ? BASE : window.location.origin + BASE;
+  return base.replace(/^http/, "ws") + path;
+}
+
 function withAuth(opts?: RequestInit): RequestInit {
   const token = getToken();
   if (!token) return opts ?? {};
@@ -39,6 +45,8 @@ export const api = {
   getCaptureStatus: () => apiFetch<CaptureStatus>("/capture/status"),
 
   getAlerts: (status: "open" | "all") => apiFetch<AlertItem[]>(`/alerts?status=${status}`),
+
+  getListenStatus: () => apiFetch<{ enabled: boolean }>("/listen/status"),
 
   getFollowups: (days: number) => apiFetch<{ days: number; callers: FollowupCaller[] }>(`/followups?days=${days}`),
 

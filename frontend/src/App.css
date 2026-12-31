@@ -1428,3 +1428,10 @@ kbd {
 .day-picker { border: 0; padding: 0; margin: 14px 0 4px; display: flex; flex-wrap: wrap; gap: 4px 18px; }
 .day-picker legend { padding: 0; margin-bottom: 6px; }
 @media (max-width: 767.98px) { .check-inline { min-height: 44px; } }
+
+/* live listening */
+.listen-panel { border-color: var(--accent); margin-bottom: 16px; }
+.listen-main { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; }
+.listen-controls { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center; }
+.listen-volume { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-2, var(--text)); }
+.listen-volume input { width: 120px; }

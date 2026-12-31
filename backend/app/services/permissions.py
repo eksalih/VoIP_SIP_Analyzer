@@ -2,7 +2,7 @@
 Roles and permissions (v2.3.0).
 
   admin       everything (users, settings, deletion)
-  supervisor  all calls, play and download recordings, upload/analyse captures
+  supervisor  all calls, play and download recordings, upload/analyse captures, listen to live calls
   user        only calls involving their own extensions; may play (not download) those recordings
 
 A role is just a set of permissions, so adding a role or moving a permission is a one-line change.
@@ -14,7 +14,7 @@ from app.models.call import Call
 
 ROLE_PERMISSIONS: dict[str, set[str]] = {
     "admin": {"*"},
-    "supervisor": {"calls.view_all", "recordings.play", "recordings.download", "analysis.use"},
+    "supervisor": {"calls.view_all", "recordings.play", "recordings.download", "analysis.use", "calls.listen"},
     "user": {"calls.view_own", "recordings.play"},
 }
 

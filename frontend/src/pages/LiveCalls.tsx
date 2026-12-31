@@ -5,6 +5,7 @@ import { useAuth } from "../utils/AuthContext";
 import { formatDateTime, formatDuration, parseServerTime, shortCallId } from "../utils/format";
 import StatusBadge from "../components/shared/StatusBadge";
 import CaptureBanner from "../components/shared/CaptureBanner";
+import ListenPanel from "../components/calls/ListenPanel";
 import type { Call, CaptureStatus } from "../types";
 
 const REFRESH_MS = 3000;
@@ -36,6 +37,13 @@ export default function LiveCalls({ onSelectCall }: { onSelectCall: (id: number)
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [now, setNow] = useState(() => Date.now());
+  const canListen = can("calls.listen");
+  const [listenOn, setListenOn] = useState(false);      // an admin has switched live listening on
+  const [listening, setListening] = useState<Call | null>(null);
+
+  useEffect(() => {
+    if (canListen) api.getListenStatus().then((r) => setListenOn(r.enabled)).catch(() => setListenOn(false));
+  }, [canListen]);
 
   // Tick once a second so the timers run between the 3-second refreshes
   useEffect(() => {
@@ -83,6 +91,14 @@ export default function LiveCalls({ onSelectCall }: { onSelectCall: (id: number)
       {!live && <td>{formatDuration(c.total_duration)}</td>}
       {!live && <td>{c.has_audio ? "🔊" : ""}</td>}
       <td style={{ opacity: 0.6 }}>{shortCallId(c.call_id)}</td>
+      {live && canListen && listenOn && (
+        <td>
+          {c.answer_time && (
+            <button className="action-btn" aria-label={`Listen to ${c.caller} to ${c.called}`}
+                    onClick={(e) => { e.stopPropagation(); setListening(c); }}>Listen</button>
+          )}
+        </td>
+      )}
     </tr>
   ));
 
@@ -96,6 +112,7 @@ export default function LiveCalls({ onSelectCall }: { onSelectCall: (id: number)
       </div>
 
       {viewAll && status && <CaptureBanner s={status} />}
+      {listening && <ListenPanel key={listening.id} call={listening} onClose={() => setListening(null)} />}
       {error && <div className="upload-error-banner">{error}</div>}
 
       {!loaded ? (
@@ -111,7 +128,7 @@ export default function LiveCalls({ onSelectCall }: { onSelectCall: (id: number)
               <h3 className="live-heading">In progress ({active.length})</h3>
               <div className="table-wrap" tabIndex={0} role="region" aria-label="Table, scrolls sideways on small screens">
                 <table className="calls-table">
-                  <thead><tr><th>Started</th><th>From</th><th>To</th><th>State</th><th>Time</th><th>Quality</th><th>Call-ID</th></tr></thead>
+                  <thead><tr><th>Started</th><th>From</th><th>To</th><th>State</th><th>Time</th><th>Quality</th><th>Call-ID</th>{canListen && listenOn && <th><span className="sr-only">Listen</span></th>}</tr></thead>
                   <tbody>{rows(active, true)}</tbody>
                 </table>
               </div>

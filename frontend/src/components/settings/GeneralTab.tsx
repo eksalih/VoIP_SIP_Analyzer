@@ -16,6 +16,7 @@ function initial(s: SettingsResponse) {
   const f: Record<string, string> = {};
   for (const k of KEYS) f[k] = s.settings[k]?.value || DEFAULTS[k] || "";
   f.ALERTS_ENABLED = (s.settings.ALERTS_ENABLED?.value || "true") === "false" ? "false" : "true";
+  f.LIVE_LISTEN_ENABLED = s.settings.LIVE_LISTEN_ENABLED?.value === "true" ? "true" : "false";
   f.BUSINESS_HOURS_ENABLED = s.settings.BUSINESS_HOURS_ENABLED?.value === "true" ? "true" : "false";
   return f;
 }
@@ -32,7 +33,7 @@ export default function GeneralTab({ data, onSaved }: { data: SettingsResponse; 
   async function save() {
     setBusy(true); setError(null); setNote(null);
     const values: Record<string, string | boolean> = {};
-    for (const k of Object.keys(form)) if (form[k] !== saved[k]) values[k] = k === "ALERTS_ENABLED" || k === "BUSINESS_HOURS_ENABLED" ? form[k] === "true" : form[k];
+    for (const k of Object.keys(form)) if (form[k] !== saved[k]) values[k] = k === "ALERTS_ENABLED" || k === "BUSINESS_HOURS_ENABLED" || k === "LIVE_LISTEN_ENABLED" ? form[k] === "true" : form[k];
     try {
       const s = await api.saveSettings(values);
       const f = initial(s);
@@ -59,6 +60,13 @@ export default function GeneralTab({ data, onSaved }: { data: SettingsResponse; 
             <input className="search-input" inputMode="numeric" value={form.ALERT_ONE_WAY_MIN_SECONDS} onChange={(e) => set("ALERT_ONE_WAY_MIN_SECONDS", e.target.value)} />
           </Field>
         </div>
+      </div>
+
+      <div className="ov-panel settings-form">
+        <h3>Live listening</h3>
+        <Check label="Let supervisors and admins listen to calls in progress"
+               help="Adds a Listen button to Live Calls. Every session is recorded in the audit log with who listened and for how long. Only G.711 calls work. Check your local rules on monitoring calls before you turn this on."
+               checked={form.LIVE_LISTEN_ENABLED === "true"} onChange={(v) => set("LIVE_LISTEN_ENABLED", v ? "true" : "false")} />
       </div>
 
       <div className="ov-panel settings-form">

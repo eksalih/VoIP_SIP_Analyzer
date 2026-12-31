@@ -54,8 +54,16 @@ class _CallSpool:
     recent: dict = field(default_factory=dict)      # (direction, ssrc) -> (deque, set)
 
 
+RECORD_HEADER = _RECORD
+
+
+def spool_path(spool_dir: str, call_id: str) -> str:
+    """Where a call's spool file lives. The API reads it for live listening, so both sides use this."""
+    return os.path.join(spool_dir, hashlib.blake2b(call_id.encode(), digest_size=10).hexdigest() + ".spool")
+
+
 class RTPSpooler:
-    def __init__(self, spool_dir: str, flush_every: int = 200):
+    def __init__(self, spool_dir: str, flush_every: int = 25):
         self.spool_dir = spool_dir
         self.flush_every = flush_every
         self._calls: dict[str, _CallSpool] = {}
@@ -75,9 +83,7 @@ class RTPSpooler:
 
         spool = self._calls.get(call_id)
         if spool is None:
-            path = os.path.join(
-                self.spool_dir, hashlib.blake2b(call_id.encode(), digest_size=10).hexdigest() + ".spool"
-            )
+            path = spool_path(self.spool_dir, call_id)
             spool = _CallSpool(path=path, handle=open(path, "ab"))
             self._calls[call_id] = spool
 
