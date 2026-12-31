@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.db.database import get_db
 from app.models.user import User
 from app.services import audit
-from app.services.permissions import ROLE_PERMISSIONS, has_permission
+from app.services.permissions import attach_scope, effective_permissions, has_permission
 from app.services.security import (
     create_token, decode_claims, hash_password, password_fingerprint, verify_password,
 )
@@ -40,7 +40,7 @@ class UserOut(BaseModel):
     def of(cls, u: User) -> "UserOut":
         return cls(id=u.id, username=u.username, display_name=u.display_name,
                    role=u.role, extensions=u.extension_list,
-                   permissions=sorted(ROLE_PERMISSIONS.get(u.role, set())))
+                   permissions=sorted(effective_permissions(u)))
 
 
 async def get_current_user(
@@ -54,6 +54,7 @@ async def get_current_user(
     if user is None or not user.is_active or stale:
         raise HTTPException(status_code=401, detail="Not authenticated",
                             headers={"WWW-Authenticate": "Bearer"})
+    await attach_scope(db, user)
     return user
 
 

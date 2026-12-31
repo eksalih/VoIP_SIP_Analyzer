@@ -64,8 +64,8 @@ export default function GeneralTab({ data, onSaved }: { data: SettingsResponse; 
 
       <div className="ov-panel settings-form">
         <h3>Live listening</h3>
-        <Check label="Let supervisors and admins listen to calls in progress"
-               help="Adds a Listen button to Live Calls. Every session is recorded in the audit log with who listened and for how long. Only G.711 calls work. Check your local rules on monitoring calls before you turn this on."
+        <Check label="Allow listening to calls in progress"
+               help="Admins can always listen once this is on; each supervisor needs the listen permission set on their user. Adds a Listen button to Live Calls. Every session is recorded in the audit log with who listened and for how long. Only G.711 calls work. Check your local rules on monitoring calls before you turn this on."
                checked={form.LIVE_LISTEN_ENABLED === "true"} onChange={(v) => set("LIVE_LISTEN_ENABLED", v ? "true" : "false")} />
       </div>
 

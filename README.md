@@ -122,7 +122,7 @@ Live monitoring runs as a separate container that listens on a mirror port of yo
 
 Open **Live Calls** to see calls as they happen. Calls are recorded automatically.
 
-Admins and supervisors can also **listen to a call in progress** (caller left, callee right). An admin turns it on in Settings, only G.711 calls work, and every session is written to the audit log with who listened and for how long.
+Admins, and supervisors an admin has allowed, can also **listen to a call in progress** (caller left, callee right). An admin turns it on in Settings, only G.711 calls work, and every session is written to the audit log with who listened and for how long.
 
 Full guide with switch setup, troubleshooting and all settings: [docs/LIVE_CAPTURE.md](docs/LIVE_CAPTURE.md).
 
@@ -135,8 +135,10 @@ Full guide with switch setup, troubleshooting and all settings: [docs/LIVE_CAPTU
 | Role       | Access |
 | ---------- | ------ |
 | Admin      | Everything: users, notification settings, deleting data, recordings, audit log |
-| Supervisor | All calls and live calls (and listening in on them, when enabled), alerts, play and download recordings, upload captures, analytics |
+| Supervisor | All calls and live calls, alerts, play and download recordings, upload captures, analytics |
 | User       | Only calls for their own extensions and their overview; can play those recordings |
+
+An admin can limit a supervisor to one or more **departments** (Settings → Departments, then Users). That supervisor then sees only the calls, alerts, overview and live calls of those extensions, and has no uploads, replay or analytics. Whether a supervisor may listen to live calls is a separate switch on their user.
 
 ---
 

@@ -3,11 +3,11 @@ import { api } from "../utils/api";
 import { useAuth } from "../utils/AuthContext";
 import { formatDateTime } from "../utils/format";
 import ConfirmDialog from "../components/shared/ConfirmDialog";
-import type { AdminUser } from "../types";
+import type { AdminUser, Department } from "../types";
 
 const ROLES = [
   { id: "admin", label: "Admin", help: "Everything, including users, settings and deleting" },
-  { id: "supervisor", label: "Supervisor", help: "All calls; play and download recordings" },
+  { id: "supervisor", label: "Supervisor", help: "Calls of the chosen departments (or all calls); play and download recordings, alerts and the overview" },
   { id: "user", label: "User", help: "Only calls of their own extensions; play recordings" },
 ];
 
@@ -23,8 +23,15 @@ function UserDialog({ existing, onClose, onSaved }: DialogProps) {
   const [role, setRole] = useState<string>(existing?.role ?? "user");
   const [extensions, setExtensions] = useState((existing?.extensions ?? []).join(", "));
   const [password, setPassword] = useState("");
+  const [deptIds, setDeptIds] = useState<number[]>(existing?.department_ids ?? []);
+  const [canListen, setCanListen] = useState(existing?.can_listen ?? false);
+  const [depts, setDepts] = useState<Department[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (role === "supervisor" && depts === null) api.getDepartments().then((r) => setDepts(r.departments)).catch(() => setDepts([]));
+  }, [role, depts]);
 
   const exts = extensions.split(",").map((e) => e.trim()).filter(Boolean);
   const pwOk = existing ? password === "" || password.length >= 8 : password.length >= 8;
@@ -38,10 +45,12 @@ function UserDialog({ existing, onClose, onSaved }: DialogProps) {
       if (existing) {
         await api.updateUser(existing.id, {
           display_name: displayName, role, extensions: exts,
+          ...(role === "supervisor" ? { department_ids: deptIds, can_listen: canListen } : {}),
           ...(password ? { password } : {}),
         });
       } else {
-        await api.createUser({ username: username.trim(), password, display_name: displayName || undefined, role, extensions: exts });
+        await api.createUser({ username: username.trim(), password, display_name: displayName || undefined, role, extensions: exts,
+          ...(role === "supervisor" ? { department_ids: deptIds, can_listen: canListen } : {}) });
       }
       onSaved();
       onClose();
@@ -80,6 +89,31 @@ function UserDialog({ existing, onClose, onSaved }: DialogProps) {
               <span className="form-help">The user sees calls to or from these extensions only.</span>
             </label>
           )}
+          {role === "supervisor" && (
+            <>
+              <fieldset className="day-picker">
+                <legend className="form-label">Departments</legend>
+                {depts === null ? <span className="form-help">Loading…</span>
+                  : depts.length === 0 ? <span className="form-help">No departments yet. Add them in Settings, then limit this supervisor. Until then they see all calls.</span>
+                  : depts.map((d) => (
+                    <label key={d.id} className="check check-inline">
+                      <input type="checkbox" checked={deptIds.includes(d.id)}
+                             onChange={(e) => setDeptIds(e.target.checked ? [...deptIds, d.id] : deptIds.filter((x) => x !== d.id))} />
+                      <span>{d.name}</span>
+                    </label>
+                  ))}
+                <span className="form-help">
+                  {deptIds.length === 0
+                    ? "No department chosen: this supervisor sees all calls."
+                    : "Sees only calls, alerts and the overview of the chosen departments. No uploads or analytics."}
+                </span>
+              </fieldset>
+              <label className="check check-inline">
+                <input type="checkbox" checked={canListen} onChange={(e) => setCanListen(e.target.checked)} />
+                <span>May listen to live calls{deptIds.length ? " of these departments" : ""}</span>
+              </label>
+            </>
+          )}
           <label>{existing ? "New password (leave empty to keep)" : "Password (at least 8 characters)"}
             <input className="search-input" type="password" autoComplete="new-password"
                    value={password} onChange={(e) => setPassword(e.target.value)} />
@@ -100,6 +134,8 @@ export default function Users() {
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<AdminUser | "new" | null>(null);
   const [toDelete, setToDelete] = useState<AdminUser | null>(null);
+  const [deptNames, setDeptNames] = useState<Record<number, string>>({});
+  useEffect(() => { api.getDepartments().then((r) => setDeptNames(Object.fromEntries(r.departments.map((d) => [d.id, d.name])))).catch(() => {}); }, [editing]);
 
   const load = useCallback(async () => {
     try { setUsers(await api.listUsers()); setError(null); }
@@ -129,7 +165,7 @@ export default function Users() {
       <div className="table-wrap" tabIndex={0} role="region" aria-label="Table, scrolls sideways on small screens">
         <table className="calls-table">
           <thead>
-            <tr><th>Username</th><th>Name</th><th>Role</th><th>Extensions</th><th>Last login</th><th>Status</th><th></th></tr>
+            <tr><th>Username</th><th>Name</th><th>Role</th><th>Sees</th><th>Last login</th><th>Status</th><th></th></tr>
           </thead>
           <tbody>
             {users.map((u) => (
@@ -137,7 +173,9 @@ export default function Users() {
                 <td>{u.username}{u.id === me.id && " (you)"}</td>
                 <td>{u.display_name || "—"}</td>
                 <td style={{ textTransform: "capitalize" }}>{u.role}</td>
-                <td>{u.role === "user" ? (u.extensions.join(", ") || "none") : "all"}</td>
+                <td>{u.role === "user" ? (u.extensions.join(", ") || "none")
+                  : u.role === "supervisor" && u.department_ids.length ? u.department_ids.map((i) => deptNames[i] ?? "removed department").join(", ") : "all"}
+                  {u.role === "supervisor" && u.can_listen && " · listens"}</td>
                 <td>{u.last_login ? formatDateTime(u.last_login) : "never"}</td>
                 <td>{u.is_active ? "Active" : "Disabled"}</td>
                 <td style={{ whiteSpace: "nowrap" }}>

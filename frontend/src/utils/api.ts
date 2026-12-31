@@ -159,12 +159,12 @@ export const api = {
 
   listUsers: () => apiFetch<AdminUser[]>("/users"),
 
-  createUser: (u: { username: string; password: string; display_name?: string; role: string; extensions: string[] }) =>
+  createUser: (u: { username: string; password: string; display_name?: string; role: string; extensions: string[]; department_ids?: number[]; can_listen?: boolean }) =>
     apiFetch<AdminUser>("/users", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(u),
     }),
 
-  updateUser: (id: number, patch: { display_name?: string; role?: string; extensions?: string[]; is_active?: boolean; password?: string }) =>
+  updateUser: (id: number, patch: { display_name?: string; role?: string; extensions?: string[]; department_ids?: number[]; can_listen?: boolean; is_active?: boolean; password?: string }) =>
     apiFetch<AdminUser>(`/users/${id}`, {
       method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch),
     }),

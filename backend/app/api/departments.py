@@ -128,6 +128,11 @@ async def remove(dept_id: int, request: Request, db: AsyncSession = Depends(get_
     if d is None:
         return
     name = d.name
+    in_use = [u.username for u in (await db.execute(select(User).where(User.role == "supervisor"))).scalars()
+              if d.id in u.department_id_list]
+    if in_use:
+        # Taking the last department away would give that supervisor access to every call, so it is refused.
+        raise HTTPException(status_code=409, detail=f"{name} is assigned to {', '.join(in_use[:5])}. Change their departments first.")
     await db.delete(d)
     await db.commit()
     await audit.record(db, user, "department.delete", request=request, detail=name)

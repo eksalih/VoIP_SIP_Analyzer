@@ -135,6 +135,8 @@ export interface AuthUser {
 
 export interface AdminUser extends AuthUser {
   is_active: boolean;
+  department_ids: number[];
+  can_listen: boolean;
   last_login: string | null;
 }
 

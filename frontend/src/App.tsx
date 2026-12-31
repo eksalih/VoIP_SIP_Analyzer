@@ -53,7 +53,7 @@ export default function App() {
   }, [logout]);
 
   // Open-alert badge for the people who can see alerts
-  const canSeeAlerts = !!user && can(user, "calls.view_all");
+  const canSeeAlerts = !!user && can(user, "alerts.view");
   const refreshAlertCount = useCallback(() => {
     if (canSeeAlerts) api.getAlertCount().then((r) => setAlertCount(r.open)).catch(() => {});
   }, [canSeeAlerts]);
@@ -80,7 +80,8 @@ export default function App() {
 
   // Pages a role may not use are never offered; fall back to the call log.
   const allowed: Page[] = ["overview", "dashboard", "live", "followup"];
-  if (can(user, "calls.view_all")) allowed.push("alerts", "analytics");
+  if (can(user, "alerts.view")) allowed.push("alerts");
+  if (can(user, "calls.view_all")) allowed.push("analytics");
   if (can(user, "analysis.use")) allowed.push("replay");
   if (can(user, "users.manage")) allowed.push("users", "settings");
   if (can(user, "audit.view")) allowed.push("audit");

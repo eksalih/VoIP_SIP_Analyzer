@@ -25,12 +25,16 @@ class UserCreate(BaseModel):
     display_name: Optional[str] = None
     role: str = "user"
     extensions: list[str] = []
+    department_ids: list[int] = []        # supervisors: limit them to these departments (none = all)
+    can_listen: bool = False              # supervisors: may listen to live calls
 
 
 class UserPatch(BaseModel):
     display_name: Optional[str] = None
     role: Optional[str] = None
     extensions: Optional[list[str]] = None
+    department_ids: Optional[list[int]] = None
+    can_listen: Optional[bool] = None
     is_active: Optional[bool] = None
     password: Optional[str] = Field(None, min_length=MIN_PASSWORD)
 
@@ -38,17 +42,30 @@ class UserPatch(BaseModel):
 class UserAdminOut(UserOut):
     is_active: bool
     last_login: Optional[str] = None
+    department_ids: list[int] = []
+    can_listen: bool = False
 
     @classmethod
     def of(cls, u: User) -> "UserAdminOut":
         return cls(id=u.id, username=u.username, display_name=u.display_name, role=u.role,
                    extensions=u.extension_list, is_active=u.is_active,
+                   department_ids=u.department_id_list, can_listen=bool(u.can_listen),
                    last_login=u.last_login.isoformat() if u.last_login else None)
 
 
 def _check_role(role: str) -> None:
     if role not in ROLES:
         raise HTTPException(status_code=422, detail=f"Role must be one of: {', '.join(ROLES)}")
+
+
+async def _check_departments(db: AsyncSession, ids: list[int]) -> str:
+    from app.models.department import Department
+    ids = list(dict.fromkeys(ids))
+    if ids:
+        found = set((await db.execute(select(Department.id).where(Department.id.in_(ids)))).scalars())
+        if found != set(ids):
+            raise HTTPException(status_code=422, detail="One of the departments no longer exists. Reload and try again.")
+    return ",".join(str(i) for i in ids)
 
 
 def _join(extensions: list[str]) -> str:
@@ -83,6 +100,9 @@ async def create_user(body: UserCreate, request: Request, db: AsyncSession = Dep
         raise HTTPException(status_code=409, detail="Username already exists")
     user = User(username=username, display_name=body.display_name, role=body.role,
                 extensions=_join(body.extensions), password_hash=hash_password(body.password))
+    if body.role == "supervisor":
+        user.department_ids = await _check_departments(db, body.department_ids)
+        user.can_listen = body.can_listen
     db.add(user)
     await db.flush()
     await audit.record(db, admin, "user.create", request=request, detail=f"{username} ({body.role})")
@@ -107,6 +127,15 @@ async def update_user(user_id: int, body: UserPatch, request: Request, db: Async
         changes.append(f"role={body.role}")
     if body.display_name is not None:
         user.display_name = body.display_name
+    if user.role != "supervisor":
+        user.department_ids, user.can_listen = None, False         # these only mean something for supervisors
+    else:
+        if body.department_ids is not None:
+            user.department_ids = await _check_departments(db, body.department_ids)
+            changes.append("departments")
+        if body.can_listen is not None:
+            user.can_listen = body.can_listen
+            changes.append(f"listen={body.can_listen}")
     if body.extensions is not None:
         user.extensions = _join(body.extensions)
         changes.append("extensions")

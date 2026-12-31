@@ -82,7 +82,7 @@ async def export_overview(
     o = await compute_overview(db, user, hours)
     now = _utc_now()
     if format == "pdf":
-        scope = "All monitored calls" if has_permission(user, "calls.view_all") else "Calls for your extensions"
+        scope = "All monitored calls" if has_permission(user, "calls.view_all") else ("Calls for your departments" if user.is_dept_scoped else "Calls for your extensions")
         data, media = build_pdf(o, hours, now, scope), "application/pdf"
     else:
         data, media = build_csv(o, hours, now), "text/csv; charset=utf-8"
@@ -131,7 +131,7 @@ async def compute_overview(db: AsyncSession, user: Optional[User], hours: int, *
     rows = (await db.execute(q)).all()
 
     view_all = user is None or has_permission(user, "calls.view_all")
-    own = set(user.extension_list) if not view_all else None
+    own = set(user.visible_extensions) if not view_all else None
 
     by_status: Counter = Counter()
     per_hour: dict[datetime, Counter] = {}

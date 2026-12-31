@@ -18,9 +18,30 @@ class User(Base):
     # Comma-separated extensions a normal user may see (admin/supervisor see everything)
     extensions = Column(Text, nullable=True)
     is_active = Column(Boolean, nullable=False, default=True, server_default="1")
+    # Supervisors only: comma-separated department ids they are limited to (empty = every department)
+    department_ids = Column(Text, nullable=True)
+    # Supervisors only: may listen to live calls (admins always may)
+    can_listen = Column(Boolean, nullable=False, default=False, server_default="0")
     created_at = Column(DateTime, default=datetime.utcnow)
     last_login = Column(DateTime, nullable=True)
 
     @property
     def extension_list(self) -> list[str]:
         return [e.strip() for e in (self.extensions or "").split(",") if e.strip()]
+
+    @property
+    def department_id_list(self) -> list[int]:
+        return [int(x) for x in (self.department_ids or "").split(",") if x.strip().isdigit()]
+
+    @property
+    def is_dept_scoped(self) -> bool:
+        """A supervisor limited to some departments."""
+        return self.role == "supervisor" and bool(self.department_id_list)
+
+    @property
+    def visible_extensions(self) -> list[str]:
+        """Extensions whose calls this person may see when they cannot see everything.
+        A department supervisor's come from their departments (filled in by attach_scope; empty until then, so it fails closed)."""
+        if self.is_dept_scoped:
+            return list(getattr(self, "dept_extensions", None) or [])
+        return self.extension_list

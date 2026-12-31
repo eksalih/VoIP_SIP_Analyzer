@@ -88,10 +88,8 @@ def test_other_codec_is_refused(tmp_path):
 
 
 def test_roles():
-    class U: role = "x"
-    for role, allowed in (("admin", True), ("supervisor", True), ("user", False)):
-        u = U(); u.role = role
-        assert has_permission(u, "calls.listen") is allowed
+    for role, flag, allowed in (("admin", False, True), ("supervisor", True, True), ("supervisor", False, False), ("user", True, False)):
+        assert has_permission(User(role=role, can_listen=flag), "calls.listen") is allowed
 
 
 # ── WebSocket ────────────────────────────────────────────────────────────────
@@ -106,7 +104,8 @@ async def world(tmp_path, monkeypatch):
         await conn.run_sync(Base.metadata.create_all)
     async with AsyncSessionLocal() as db:
         for name, role in (("root", "admin"), ("sup", "supervisor"), ("sam", "user")):
-            db.add(User(username=name, role=role, extensions="1001", password_hash=hash_password("x")))
+            db.add(User(username=name, role=role, extensions="1001", can_listen=(role == "supervisor"), password_hash=hash_password("x")))
+        db.add(User(username="mute", role="supervisor", password_hash=hash_password("x")))      # supervisor without the listen switch
         db.add(Call(call_id="sip-1", caller="1001", called="1002", status=CallStatus.IN_PROGRESS, source="live"))
         db.add(Call(call_id="sip-2", caller="1001", called="1002", status=CallStatus.ANSWERED, source="live"))
         await db.commit()
@@ -138,6 +137,7 @@ async def test_switched_off_by_default_and_wrong_roles_refused(world, monkeypatc
     monkeypatch.setenv("LIVE_LISTEN_ENABLED", "true")
     app_settings.clear_cache()
     assert "cannot listen" in ask(cids["sip-1"], create_token(ids["sam"]))[0]["message"]
+    assert "cannot listen" in ask(cids["sip-1"], create_token(ids["mute"]))[0]["message"]      # supervisor, but not allowed to listen
     assert "sign in" in ask(cids["sip-1"], "junk")[0]["message"]
     assert "not being captured" in ask(cids["sip-2"], sup)[0]["message"]     # already finished
 

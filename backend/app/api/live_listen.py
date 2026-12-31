@@ -20,7 +20,7 @@ from app.models.call import Call, CallStatus
 from app.models.user import User
 from app.services import app_settings, audit
 from app.services.live_listen import SpoolListener, UnsupportedCodec
-from app.services.permissions import can_access_call, has_permission
+from app.services.permissions import attach_scope, can_access_call, has_permission
 from app.services.security import decode_claims, password_fingerprint
 
 logger = logging.getLogger(__name__)
@@ -59,6 +59,8 @@ async def _user_from(token) -> User | None:
         return None
     async with AsyncSessionLocal() as db:
         user = await db.get(User, claims["sub"])
+        if user is not None:
+            await attach_scope(db, user)
     if user is None or not user.is_active:
         return None
     if claims.get("pwv") and claims["pwv"] != password_fingerprint(user.password_hash):
