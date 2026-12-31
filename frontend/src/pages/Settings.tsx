@@ -4,6 +4,7 @@ import GeneralTab from "../components/settings/GeneralTab";
 import NotificationsTab from "../components/settings/NotificationsTab";
 import SummaryTab from "../components/settings/SummaryTab";
 import ExtensionsTab from "../components/settings/ExtensionsTab";
+import BackupsTab from "../components/settings/BackupsTab";
 import DepartmentsTab from "../components/settings/DepartmentsTab";
 import type { SettingsResponse } from "../types";
 
@@ -13,6 +14,7 @@ const TABS = [
   { id: "summary", label: "Scheduled summary" },
   { id: "extensions", label: "Extension names" },
   { id: "departments", label: "Departments" },
+  { id: "backups", label: "Backups" },
 ] as const;
 type TabId = typeof TABS[number]["id"];
 
@@ -56,6 +58,8 @@ export default function Settings() {
       <div id="settings-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
       {tab === "extensions" ? (
         <ExtensionsTab />
+      ) : tab === "backups" ? (
+        <BackupsTab />
       ) : tab === "departments" ? (
         <DepartmentsTab general={data} />
       ) : loadError ? (

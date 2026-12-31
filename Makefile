@@ -1,4 +1,4 @@
-.PHONY: up down restart logs build setup test test-backend typecheck-frontend clean help
+.PHONY: up down restart logs build setup backup restore test test-backend typecheck-frontend clean help
 
 help:
 	@echo "Magicalsip — available commands:"
@@ -9,6 +9,8 @@ help:
 	@echo "  make restart  - Restart the stack"
 	@echo "  make logs     - Follow logs from all containers"
 	@echo "  make build    - Rebuild containers"
+	@echo "  make backup   - Write a database backup to data/backups"
+	@echo "  make restore  - Restore one: make restore FILE=data/backups/<backup>.zip"
 	@echo "  make test     - Run the backend test suite"
 	@echo "  make clean    - Remove containers, volumes, and build artifacts"
 	@echo ""
@@ -30,6 +32,16 @@ logs:
 
 build:
 	docker compose up --build -d
+
+backup:  ## Write a database backup to data/backups
+	docker compose exec backend python -m app.services.backup create
+
+restore:  ## Restore the database: make restore FILE=data/backups/<backup>.zip
+	@test -n "$(FILE)" || (echo "Usage: make restore FILE=data/backups/<backup>.zip"; exit 1)
+	@read -p "This replaces the current database (a copy is kept next to it). Continue? [y/N] " a; [ "$$a" = y ]
+	docker compose stop backend capture
+	docker compose run --rm --no-deps backend python -m app.services.backup restore $(FILE)
+	@echo "Start the app again with: make up   (add --profile capture if you capture live)"
 
 test: test-backend
 

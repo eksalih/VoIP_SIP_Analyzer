@@ -7,9 +7,10 @@ from contextlib import asynccontextmanager
 from app.db.database import init_db, AsyncSessionLocal
 from app.services.notifications import refresh_all
 from app.services.reports import reports_loop
+from app.services.backup import backups_loop
 from app.services.alerts import alerts_interval, alerts_loop
 from app.services.retention import retention_loop
-from app.api import calls, analytics, upload, health, replay, capture_files, export, auth, users, capture, overview, alerts, notifications, reports, extensions, followups, departments, live_listen, settings as settings_api
+from app.api import calls, analytics, upload, health, replay, capture_files, export, auth, users, capture, overview, alerts, notifications, reports, extensions, followups, departments, live_listen, backups, settings as settings_api
 
 
 @asynccontextmanager
@@ -22,10 +23,11 @@ async def lifespan(app: FastAPI):
     )
     alert_task = asyncio.create_task(alerts_loop(AsyncSessionLocal, alerts_interval()))   # checks the on/off switch itself
     report_task = asyncio.create_task(reports_loop(AsyncSessionLocal, 60))      # does nothing while the schedule is off
+    backup_task = asyncio.create_task(backups_loop(AsyncSessionLocal, 300))      # one automatic backup a day while enabled
     try:
         yield
     finally:
-        for t in (task, alert_task, report_task):
+        for t in (task, alert_task, report_task, backup_task):
             if t:
                 t.cancel()
         # wait for them to stop so a send or write is not cut off mid-way
@@ -45,6 +47,7 @@ app.add_middleware(
     allow_credentials=False,     # sign-in uses an Authorization header, not cookies
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["Content-Disposition"],      # lets the browser name downloaded exports and backups
 )
 
 app.include_router(auth.router, prefix="/auth", tags=["Auth"])
@@ -62,6 +65,7 @@ app.include_router(settings_api.router, prefix="/settings", tags=["Settings"])
 app.include_router(extensions.router, prefix="/extensions", tags=["Extensions"])
 app.include_router(followups.router, prefix="/followups", tags=["Follow-up"])
 app.include_router(departments.router, prefix="/departments", tags=["Departments"])
+app.include_router(backups.router, prefix="/backups", tags=["Backups"])
 app.include_router(live_listen.router, prefix="/listen", tags=["Live listening"])
 app.include_router(overview.router, prefix="/overview", tags=["Overview"])
 app.include_router(calls.router, prefix="/calls", tags=["Calls"])

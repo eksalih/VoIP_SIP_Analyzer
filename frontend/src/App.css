@@ -1439,3 +1439,4 @@ kbd {
 .form-body label.check-inline input[type="checkbox"] { flex: none; width: 18px; height: 18px; margin: 0; }
 .form-body .day-picker { flex-direction: column; gap: 2px; }
 .form-body .day-picker .form-help { margin-top: 6px; }
+.code-block { margin: 8px 0 0; padding: 10px 12px; background: var(--bg); border: 1px solid var(--border, var(--surface-2)); border-radius: 8px; font-size: 13px; overflow-x: auto; }

@@ -117,7 +117,7 @@ async def world(tmp_path, monkeypatch):
         await conn.run_sync(Base.metadata.drop_all)
 
 
-def ask(call_id, token):
+def ask(call_id, token, end_call_file=None):
     """Open the socket, send the token and return every JSON message up to the first problem or 'ready' plus a frame."""
     out = []
     with TestClient(app) as tc, tc.websocket_connect(f"/listen/{call_id}") as ws:
@@ -126,6 +126,10 @@ def ask(call_id, token):
         out.append(msg)
         if msg.get("type") == "ready":
             out.append(ws.receive_bytes())
+            if end_call_file:                       # the call finishes: the server ends the session and writes its stop entry first
+                os.unlink(end_call_file)
+                out.append(ws.receive_json())
+                ws.receive()                        # the close frame arrives only after the stop entry is written
     return out
 
 
@@ -147,14 +151,11 @@ async def test_supervisor_hears_audio_and_it_is_audited(world, monkeypatch):
     ids, cids = world
     monkeypatch.setenv("LIVE_LISTEN_ENABLED", "true")
     app_settings.clear_cache()
-    out = ask(cids["sip-1"], create_token(ids["sup"]))
+    out = ask(cids["sip-1"], create_token(ids["sup"]), end_call_file=spool_path(os.environ["CAPTURE_SPOOL_DIR"], "sip-1"))
+    assert out[2] == {"type": "ended", "message": "The call has ended."}
     assert out[0]["type"] == "ready" and out[0]["rate"] == 8000 and len(out[1]) == 160 * 4
-    import asyncio
-    for _ in range(40):                                   # the stop entry is written as the socket closes
-        async with AsyncSessionLocal() as db:
-            rows = (await db.execute(select(AuditLog).where(AuditLog.action.like("call.listen%")).order_by(AuditLog.id))).scalars().all()
-        if len(rows) == 2:
-            break
-        await asyncio.sleep(0.05)
+    async with AsyncSessionLocal() as db:
+        rows = (await db.execute(select(AuditLog).where(AuditLog.action.like("call.listen%")).order_by(AuditLog.id))).scalars().all()
     assert [r.action for r in rows] == ["call.listen.start", "call.listen.stop"]
+    assert "call ended" in rows[1].detail
     assert rows[0].username == "sup" and rows[0].call_id == cids["sip-1"] and "1001" in rows[0].detail

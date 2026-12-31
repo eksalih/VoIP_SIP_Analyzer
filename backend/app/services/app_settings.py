@@ -57,6 +57,9 @@ SPECS: dict[str, Spec] = {
     "REPORT_SECTIONS": Spec("sections"),
     "REPORT_TOP_N": Spec("int", low=1, high=5),
     "LIVE_LISTEN_ENABLED": Spec("bool"),
+    "BACKUP_ENABLED": Spec("bool"),
+    "BACKUP_HOUR": Spec("int", low=0, high=23),
+    "BACKUP_KEEP": Spec("int", low=1, high=60),
     # business hours: calls outside them are flagged "after hours"
     "BUSINESS_HOURS_ENABLED": Spec("bool"),
     "BUSINESS_DAYS": Spec("days"),

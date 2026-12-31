@@ -142,6 +142,12 @@ An admin can limit a supervisor to one or more **departments** (Settings → Dep
 
 ---
 
+## Backups
+
+The app backs up its database every day (Settings → Backups: hour, how many to keep, a "Back up now" button and downloads). A backup holds users, calls, settings, extension names, departments and the audit log. It does not hold call recordings, so copy `data/recordings` as well, and keep your `AUTH_SECRET`, because saved webhook addresses and mail passwords are encrypted with it. Backups sit on the same disk as the data, so copy them to another machine too.
+
+To restore, with the app stopped: `make restore FILE=data/backups/<backup>.zip`. The database it replaces is kept next to it as `*.before-restore-*`. `make backup` writes one from the command line. Backups work with the built-in SQLite database; for PostgreSQL use `pg_dump`.
+
 ## Configuration
 
 Everything works with the defaults. Set options in the `.env` file in the project folder.

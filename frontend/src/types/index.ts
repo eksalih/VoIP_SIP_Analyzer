@@ -227,6 +227,14 @@ export interface FollowupCaller {
   extensions: { extension: string; name: string | null }[];
 }
 
+export interface BackupInfo {
+  name: string; bytes: number; created_at: string; kind: "auto" | "manual"; counts: Record<string, number>;
+}
+export interface BackupList {
+  backups: BackupInfo[]; supported: boolean; folder: string;
+  automatic: { enabled: boolean; hour: number; keep: number };
+}
+
 export interface Department {
   id: number;
   name: string;
