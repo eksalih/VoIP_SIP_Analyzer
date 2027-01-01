@@ -99,6 +99,12 @@ jobs:
       - name: Build frontend image
         run: docker build -t magicalsip-frontend:ci ./frontend
 
+      - name: Check the compose file
+        run: |
+          touch backend/.env
+          docker compose config -q
+          docker compose --profile capture config -q
+
       - name: Smoke test backend container
         run: |
           docker run -d --name backend-smoke -p 8000:8000 magicalsip-backend:ci
@@ -111,4 +117,37 @@ jobs:
           done
           echo "Backend did not become healthy in time"
           docker logs backend-smoke
+          exit 1
+
+      # The unprivileged mode is opt-in, so it is easy to break without noticing.
+      - name: Smoke test backend container as an unprivileged user
+        run: |
+          mkdir -p /tmp/magicalsip-data && chmod 777 /tmp/magicalsip-data
+          docker run -d --name backend-nonroot -e MAGICALSIP_RUN_AS_ROOT=false -p 8001:8000 \
+            -v /tmp/magicalsip-data:/app/data magicalsip-backend:ci
+          for i in $(seq 1 15); do
+            if curl -sf http://localhost:8001/health; then
+              echo "Backend healthy without root"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Backend did not start without root"
+          docker logs backend-nonroot
+          exit 1
+
+      # Checks the nginx configuration (including the live-listening WebSocket proxy) and that the
+      # built app is served. The backend host is not resolvable here, so only the config is parsed.
+      - name: Smoke test frontend container
+        run: |
+          docker run -d --name frontend-smoke --add-host backend:127.0.0.1 -p 3000:8080 magicalsip-frontend:ci
+          for i in $(seq 1 15); do
+            if curl -sf http://localhost:3000/ | grep -qi "<div id=\"root\""; then
+              echo "Frontend served"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Frontend did not serve the app"
+          docker logs frontend-smoke
           exit 1
