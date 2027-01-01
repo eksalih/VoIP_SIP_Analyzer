@@ -49,6 +49,8 @@ SPECS: dict[str, Spec] = {
     "ALERT_MOS_CRIT": Spec("float", low=1, high=4.5),
     "ALERT_ONE_WAY_MIN_SECONDS": Spec("int", low=1, high=300),
     "RECORDINGS_RETENTION_DAYS": Spec("int", low=0, high=3650),
+    "CALLS_RETENTION_DAYS": Spec("int", low=0, high=3650),
+    "AUDIT_RETENTION_DAYS": Spec("int", low=0, high=3650),
     "RECORDINGS_MAX_GB": Spec("int", low=0, high=100000),
     # scheduled summary: when and what it contains (where it goes is chosen per notification method)
     "REPORT_SCHEDULE": Spec("choice", choices=("off", "daily", "weekly")),

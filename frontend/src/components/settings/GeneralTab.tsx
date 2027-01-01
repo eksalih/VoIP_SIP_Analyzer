@@ -4,11 +4,11 @@ import type { SettingsResponse } from "../../types";
 import { Check, Field } from "./SettingsField";
 
 const KEYS = ["NOTIFY_BASE_URL", "ALERT_MOS_WARN", "ALERT_MOS_CRIT", "ALERT_ONE_WAY_MIN_SECONDS",
-  "RECORDINGS_RETENTION_DAYS", "RECORDINGS_MAX_GB", "BUSINESS_DAYS", "BUSINESS_START", "BUSINESS_END", "BUSINESS_TIMEZONE"] as const;
+  "RECORDINGS_RETENTION_DAYS", "RECORDINGS_MAX_GB", "CALLS_RETENTION_DAYS", "AUDIT_RETENTION_DAYS", "BUSINESS_DAYS", "BUSINESS_START", "BUSINESS_END", "BUSINESS_TIMEZONE"] as const;
 const DAYS: [string, string][] = [["mon", "Mon"], ["tue", "Tue"], ["wed", "Wed"], ["thu", "Thu"], ["fri", "Fri"], ["sat", "Sat"], ["sun", "Sun"]];
 const DEFAULTS: Record<string, string> = {
   ALERT_MOS_WARN: "3.6", ALERT_MOS_CRIT: "3.1", ALERT_ONE_WAY_MIN_SECONDS: "5",
-  RECORDINGS_RETENTION_DAYS: "180", RECORDINGS_MAX_GB: "0",
+  RECORDINGS_RETENTION_DAYS: "180", RECORDINGS_MAX_GB: "0", CALLS_RETENTION_DAYS: "0", AUDIT_RETENTION_DAYS: "0",
   BUSINESS_DAYS: "mon,tue,wed,thu,fri", BUSINESS_START: "09:00", BUSINESS_END: "17:00", BUSINESS_TIMEZONE: "UTC",
 };
 
@@ -109,6 +109,18 @@ export default function GeneralTab({ data, onSaved }: { data: SettingsResponse; 
           </Field>
           <Field label="Size limit (GB)" help="0 means no limit. The oldest recordings are deleted first.">
             <input className="search-input" inputMode="numeric" value={form.RECORDINGS_MAX_GB} onChange={(e) => set("RECORDINGS_MAX_GB", e.target.value)} />
+          </Field>
+        </div>
+      </div>
+
+      <div className="ov-panel settings-form">
+        <h3>History</h3>
+        <div className="field-grid">
+          <Field label="Keep calls for (days)" help="0 keeps them forever. Older calls are deleted with their events, alerts and recordings. At least 7 days when set. Export or back up first if you need them.">
+            <input className="search-input" inputMode="numeric" value={form.CALLS_RETENTION_DAYS} onChange={(e) => set("CALLS_RETENTION_DAYS", e.target.value)} />
+          </Field>
+          <Field label="Keep the audit log for (days)" help="0 keeps it forever. At least 30 days when set.">
+            <input className="search-input" inputMode="numeric" value={form.AUDIT_RETENTION_DAYS} onChange={(e) => set("AUDIT_RETENTION_DAYS", e.target.value)} />
           </Field>
         </div>
       </div>
