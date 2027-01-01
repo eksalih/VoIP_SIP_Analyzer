@@ -15,15 +15,35 @@ function withAuth(opts?: RequestInit): RequestInit {
   return { ...opts, headers: { ...(opts?.headers as Record<string, string> | undefined), Authorization: `Bearer ${token}` } };
 }
 
+/** Turns whatever the server sent into one readable sentence (FastAPI sends a list for invalid input). */
+function errorText(detail: unknown, status: number): string {
+  if (typeof detail === "string" && detail.trim()) return detail;
+  if (Array.isArray(detail)) {
+    const parts = detail
+      .map((d) => (d && typeof d === "object" && "msg" in d ? String((d as { msg: unknown }).msg) : ""))
+      .filter(Boolean);
+    if (parts.length) return `Check the values and try again: ${parts.join("; ")}`;
+  }
+  if (status === 403) return "You do not have permission to do that.";
+  if (status === 404) return "That no longer exists. Refresh the page and try again.";
+  if (status >= 500) return "Something went wrong on the server. Try again in a moment.";
+  return `The request failed (${status}).`;
+}
+
 async function apiFetch<T>(path: string, opts?: RequestInit): Promise<T> {
-  const res = await fetch(`${BASE}${path}`, withAuth(opts));
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}${path}`, withAuth(opts));
+  } catch {
+    throw new Error("Cannot reach the server. Check that Magicalsip is running and your connection, then try again.");
+  }
   if (res.status === 401 && !path.startsWith("/auth/login")) {
     setToken(null);
     window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
   }
   if (!res.ok) {
-    const err = await res.json().catch(() => ({ detail: res.statusText }));
-    throw new Error(err.detail || `HTTP ${res.status}`);
+    const err = await res.json().catch(() => ({}));
+    throw new Error(errorText((err as { detail?: unknown }).detail, res.status));
   }
   if (res.status === 204) return undefined as T;
   return res.json();
@@ -147,14 +167,19 @@ export const api = {
 
   /** Authenticated file download (CSV/PDF exports): a plain link cannot send the login token. */
   downloadFile: async (path: string): Promise<void> => {
-    const res = await fetch(`${BASE}${path}`, withAuth());
+    let res: Response;
+    try {
+      res = await fetch(`${BASE}${path}`, withAuth());
+    } catch {
+      throw new Error("Cannot reach the server. Check that Magicalsip is running and your connection, then try again.");
+    }
     if (res.status === 401) {
       setToken(null);
       window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
     }
     if (!res.ok) {
-      const err = await res.json().catch(() => ({ detail: res.statusText }));
-      throw new Error(err.detail || `HTTP ${res.status}`);
+      const err = await res.json().catch(() => ({}));
+      throw new Error(errorText((err as { detail?: unknown }).detail, res.status));
     }
     const match = /filename="?([^";]+)"?/.exec(res.headers.get("Content-Disposition") || "");
     const url = URL.createObjectURL(await res.blob());
