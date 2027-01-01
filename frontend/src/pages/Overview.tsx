@@ -33,6 +33,7 @@ export default function Overview({ onOpenCallLog, alertCount = 0 }: {
   const viewAll = can(user, "calls.view_all");
   const [data, setData] = useState<OverviewData | null>(null);
   const [status, setStatus] = useState<CaptureStatus | null>(null);
+  const [disks, setDisks] = useState<{ label: string; free: number; days_left: number | null; level: string | null }[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [exporting, setExporting] = useState<"csv" | "pdf" | null>(null);
   const latest = useRef(0);   // only the newest request may update the page
@@ -45,6 +46,7 @@ export default function Overview({ onOpenCallLog, alertCount = 0 }: {
       if (mine !== latest.current) return;
       setData(d);
       if (s) setStatus(s);
+      if (viewAll) setDisks((await api.getOutlook().catch(() => ({ disks: [] }))).disks);
       setError(null);
     } catch (e) {
       if (mine !== latest.current) return;
@@ -102,11 +104,18 @@ export default function Overview({ onOpenCallLog, alertCount = 0 }: {
       </div>
 
       {viewAll && status && <CaptureBanner s={status} />}
-      {data && (data.in_progress > 0 || (viewAll && alertCount > 0)) && (
+      {data && (data.in_progress > 0 || (viewAll && (alertCount > 0 || disks.length > 0))) && (
         <div className="status-strip">
           {data.in_progress > 0 && (
             <span><i className="dot live" />{data.in_progress} call{data.in_progress > 1 ? "s" : ""} in progress now</span>
           )}
+          {viewAll && disks.map((d) => (
+            <span key={d.label}>
+              <i className={`dot ${d.level ? "warn" : "live"}`} />
+              {d.level ? "Disk filling up" : "Disk outlook"} ({d.label}):{" "}
+              {d.days_left !== null ? `about ${Math.round(d.days_left)} days until full` : `${(d.free / 1024 ** 3).toFixed(1)} GB free`}
+            </span>
+          ))}
           {viewAll && alertCount > 0 && (
             <span><i className="dot warn" />{alertCount} open alert{alertCount > 1 ? "s" : ""}</span>
           )}

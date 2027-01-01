@@ -148,6 +148,14 @@ The app backs up its database every day (Settings → Backups: hour, how many to
 
 To restore, with the app stopped: `make restore FILE=data/backups/<backup>.zip`. The database it replaces is kept next to it as `*.before-restore-*`. `make backup` writes one from the command line. Backups work with the built-in SQLite database; for PostgreSQL use `pg_dump`.
 
+## Early Warnings
+
+Besides reporting what happened, Magicalsip warns before something breaks. These raise normal alerts (and notifications) and clear themselves when the problem goes away; switch them off in Settings → General.
+
+- **Disk filling up**: free space is sampled hourly, and an alert says about how many days are left at the current pace (warning under 14 days, critical under 3 days or 5% free). The Overview shows the same outlook. Needs about half a day of history.
+- **Call volume**: the last hour's calls are compared with the same hour of the week over the previous weeks. Far fewer calls than usual (often a mirror port or phone system problem) or a flood of calls raises an alert. Needs three weeks of history and a normally busy hour.
+- **Call quality getting worse**: the last day's estimated quality, for all calls and for each department, is compared with the week before.
+
 ## Configuration
 
 Everything works with the defaults. Set options in the `.env` file in the project folder.

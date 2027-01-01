@@ -33,6 +33,7 @@ from app.models.alert import Alert
 from app.models.call import Call, CallStatus
 from app.models.department import Department
 from app.services.app_settings import get as cfg
+from app.services.forecast import evaluate_forecast
 from app.services.notifications import deliver_pending, refresh_all
 from app.services.quality import call_mos
 
@@ -156,7 +157,7 @@ async def evaluate_capture(session_factory: async_sessionmaker) -> None:
 
 async def alerts_loop(session_factory: async_sessionmaker, interval_seconds: float = 60.0) -> None:
     """Evaluate now and then every interval. Each stage is isolated: one failing never skips the others."""
-    stages = (("call rules", evaluate_calls), ("capture health", evaluate_capture), ("notifications", deliver_pending))
+    stages = (("call rules", evaluate_calls), ("capture health", evaluate_capture), ("forecasts", evaluate_forecast), ("notifications", deliver_pending))
     while True:
         await refresh_all(session_factory)           # settings can be changed in the app at any time
         if not alerts_enabled():

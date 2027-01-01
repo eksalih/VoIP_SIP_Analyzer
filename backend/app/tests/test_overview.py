@@ -189,3 +189,14 @@ async def test_rankings_carry_extension_names_into_export(client):
     assert [e for e in r["busiest_extensions"] if e["extension"] == "2001"][0]["name"] is None
     csv_text = (await client.get("/overview/export?format=csv", headers=h)).content.decode("utf-8-sig")
     assert "Reception (2002)" in csv_text
+
+
+@pytest.mark.asyncio
+async def test_outlook_lists_only_disks_needing_attention(client, monkeypatch):
+    from app.services import forecast
+    monkeypatch.setattr(forecast, "read_disk", lambda p: (3 * 1024 ** 3, 100 * 1024 ** 3))
+    r = (await client.get("/overview/outlook", headers=await _h("root"))).json()
+    assert len(r["disks"]) == 1 and r["disks"][0]["level"] == "critical"
+    monkeypatch.setattr(forecast, "read_disk", lambda p: (90 * 1024 ** 3, 100 * 1024 ** 3))
+    assert (await client.get("/overview/outlook", headers=await _h("root"))).json() == {"disks": []}
+    assert (await client.get("/overview/outlook", headers=await _h("sam"))).status_code == 403

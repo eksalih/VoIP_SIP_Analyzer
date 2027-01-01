@@ -71,6 +71,16 @@ async def overview(
     return result
 
 
+@router.get("/outlook")
+async def outlook(db: AsyncSession = Depends(get_db), user: User = Depends(require("calls.view_all"))):
+    """Early warnings for the Overview: disks that are filling up. Empty when nothing needs attention."""
+    from app.services import forecast
+    if not forecast.enabled():
+        return {"disks": []}
+    disks = [d for d in await forecast.disk_report(db) if d["level"] or (d["days_left"] is not None and d["days_left"] < 60)]
+    return {"disks": disks}
+
+
 @router.get("/export")
 async def export_overview(
     format: str = Query("csv", pattern="^(csv|pdf)$"),

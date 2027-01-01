@@ -189,7 +189,7 @@ export interface Overview {
 export interface AlertItem {
   id: number;
   created_at: string;
-  kind: "poor_quality" | "one_way_audio" | "capture_down";
+  kind: "poor_quality" | "one_way_audio" | "capture_down" | "capacity" | "volume" | "quality_trend";
   severity: "warning" | "critical";
   title: string;
   detail: string | null;

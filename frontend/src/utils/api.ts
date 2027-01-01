@@ -121,6 +121,7 @@ export const api = {
   sendReportNow: (period: "daily" | "weekly") =>
     apiFetch<NotificationTestResult>(`/reports/send-now?period=${period}`, { method: "POST" }),
 
+  getOutlook: () => apiFetch<{ disks: { label: string; free: number; total: number; days_left: number | null; level: string | null }[] }>("/overview/outlook"),
   getOverview: (hours: number) => apiFetch<Overview>(`/overview?hours=${hours}`),
 
   getCall: (id: number) => apiFetch<Call>(`/calls/${id}`),

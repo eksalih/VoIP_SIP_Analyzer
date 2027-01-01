@@ -16,6 +16,7 @@ function initial(s: SettingsResponse) {
   const f: Record<string, string> = {};
   for (const k of KEYS) f[k] = s.settings[k]?.value || DEFAULTS[k] || "";
   f.ALERTS_ENABLED = (s.settings.ALERTS_ENABLED?.value || "true") === "false" ? "false" : "true";
+  f.PREDICTIVE_ALERTS_ENABLED = (s.settings.PREDICTIVE_ALERTS_ENABLED?.value || "true") === "false" ? "false" : "true";
   f.LIVE_LISTEN_ENABLED = s.settings.LIVE_LISTEN_ENABLED?.value === "true" ? "true" : "false";
   f.BUSINESS_HOURS_ENABLED = s.settings.BUSINESS_HOURS_ENABLED?.value === "true" ? "true" : "false";
   return f;
@@ -33,7 +34,7 @@ export default function GeneralTab({ data, onSaved }: { data: SettingsResponse; 
   async function save() {
     setBusy(true); setError(null); setNote(null);
     const values: Record<string, string | boolean> = {};
-    for (const k of Object.keys(form)) if (form[k] !== saved[k]) values[k] = k === "ALERTS_ENABLED" || k === "BUSINESS_HOURS_ENABLED" || k === "LIVE_LISTEN_ENABLED" ? form[k] === "true" : form[k];
+    for (const k of Object.keys(form)) if (form[k] !== saved[k]) values[k] = k === "ALERTS_ENABLED" || k === "PREDICTIVE_ALERTS_ENABLED" || k === "BUSINESS_HOURS_ENABLED" || k === "LIVE_LISTEN_ENABLED" ? form[k] === "true" : form[k];
     try {
       const s = await api.saveSettings(values);
       const f = initial(s);
@@ -49,6 +50,8 @@ export default function GeneralTab({ data, onSaved }: { data: SettingsResponse; 
         <h3>Alerts</h3>
         <Check label="Raise alerts for poor call quality, one-way audio and a stopped capture service"
                checked={form.ALERTS_ENABLED === "true"} onChange={(v) => set("ALERTS_ENABLED", v ? "true" : "false")} />
+        <Check label="Warn early: a disk that will fill up soon, far fewer or more calls than usual, and call quality getting worse"
+               checked={form.PREDICTIVE_ALERTS_ENABLED === "true"} onChange={(v) => set("PREDICTIVE_ALERTS_ENABLED", v ? "true" : "false")} />
         <div className="field-grid field-grid-gap">
           <Field label="Warning below quality score" help="Estimated call quality from 1 to 4.5.">
             <input className="search-input" inputMode="decimal" value={form.ALERT_MOS_WARN} onChange={(e) => set("ALERT_MOS_WARN", e.target.value)} />
