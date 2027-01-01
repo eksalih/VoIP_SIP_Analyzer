@@ -16,7 +16,7 @@ async def record(db: AsyncSession, user, action: str, call_id: Optional[int] = N
     Pass commit=False to make it part of the caller's own transaction."""
     ip = request.client.host if request is not None and request.client else None
     db.add(AuditLog(
-        user_id=getattr(user, "id", None),
+        user_id=getattr(user, "id", None) or None,      # 0 marks an API key, which has no user row
         username=getattr(user, "username", None) or username,
         action=action, call_id=call_id, ip=ip, detail=detail,
     ))

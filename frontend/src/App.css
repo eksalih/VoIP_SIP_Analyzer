@@ -1440,3 +1440,5 @@ kbd {
 .form-body .day-picker { flex-direction: column; gap: 2px; }
 .form-body .day-picker .form-help { margin-top: 6px; }
 .code-block { margin: 8px 0 0; padding: 10px 12px; background: var(--bg); border: 1px solid var(--border, var(--surface-2)); border-radius: 8px; font-size: 13px; overflow-x: auto; }
+.key-reveal { margin: 12px 0; padding: 14px; border: 1px solid var(--orange-line); background: var(--orange-bg); border-radius: 10px; display: flex; flex-direction: column; gap: 10px; }
+.key-value { display: block; padding: 10px 12px; background: var(--bg); border-radius: 8px; font-size: 13px; word-break: break-all; user-select: all; }

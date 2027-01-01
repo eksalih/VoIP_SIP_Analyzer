@@ -10,7 +10,7 @@ from app.services.reports import reports_loop
 from app.services.backup import backups_loop
 from app.services.alerts import alerts_interval, alerts_loop
 from app.services.retention import retention_loop
-from app.api import calls, analytics, upload, health, replay, capture_files, export, auth, users, capture, overview, alerts, notifications, reports, extensions, followups, departments, live_listen, backups, settings as settings_api
+from app.api import calls, analytics, upload, health, replay, capture_files, export, auth, users, capture, overview, alerts, notifications, reports, extensions, followups, departments, live_listen, backups, api_tokens, settings as settings_api
 
 
 @asynccontextmanager
@@ -65,6 +65,7 @@ app.include_router(settings_api.router, prefix="/settings", tags=["Settings"])
 app.include_router(extensions.router, prefix="/extensions", tags=["Extensions"])
 app.include_router(followups.router, prefix="/followups", tags=["Follow-up"])
 app.include_router(departments.router, prefix="/departments", tags=["Departments"])
+app.include_router(api_tokens.router, prefix="/api-keys", tags=["API keys"])
 app.include_router(backups.router, prefix="/backups", tags=["Backups"])
 app.include_router(live_listen.router, prefix="/listen", tags=["Live listening"])
 app.include_router(overview.router, prefix="/overview", tags=["Overview"])

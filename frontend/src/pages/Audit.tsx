@@ -4,7 +4,7 @@ import { formatDateTime } from "../utils/format";
 import type { AuditEntry } from "../types";
 
 const ACTIONS = [
-  "recording.play", "recording.download", "call.listen.start", "call.listen.stop", "call.delete", "calls.clear_all", "capture_file.delete",
+  "recording.play", "recording.download", "call.listen.start", "call.listen.stop", "apikey.create", "apikey.revoke", "backup.create", "backup.download", "backup.delete", "call.delete", "calls.clear_all", "capture_file.delete",
   "login", "login_failed", "user.create", "user.update", "user.delete", "password.change",
 ];
 

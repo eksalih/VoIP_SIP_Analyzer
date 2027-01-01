@@ -30,6 +30,10 @@ def effective_permissions(user) -> set[str]:
         if user.is_dept_scoped:
             perms -= {"calls.view_all", "analysis.use"}
             perms.add("calls.view_own")
+    if getattr(user, "is_api_token", False):                       # keys read data only; recordings need an explicit yes
+        perms -= {"analysis.use", "calls.listen"}
+        if not getattr(user, "token_recordings", False):
+            perms -= {"recordings.play", "recordings.download"}
     return perms
 
 

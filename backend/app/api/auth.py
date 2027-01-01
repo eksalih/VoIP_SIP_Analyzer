@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.db.database import get_db
 from app.models.user import User
 from app.services import audit
+from app.services import api_tokens
 from app.services.permissions import attach_scope, effective_permissions, has_permission
 from app.services.security import (
     create_token, decode_claims, hash_password, password_fingerprint, verify_password,
@@ -44,9 +45,17 @@ class UserOut(BaseModel):
 
 
 async def get_current_user(
-    authorization: Optional[str] = Header(None), db: AsyncSession = Depends(get_db)
+    request: Request, authorization: Optional[str] = Header(None), db: AsyncSession = Depends(get_db)
 ) -> User:
     token = authorization[7:] if authorization and authorization.lower().startswith("bearer ") else None
+    if api_tokens.looks_like_token(token):
+        if request.method not in ("GET", "HEAD", "OPTIONS"):
+            raise HTTPException(status_code=403, detail="API keys can only read data")
+        key_user = await api_tokens.identity_for(db, token)
+        if key_user is None:
+            raise HTTPException(status_code=401, detail="Not authenticated", headers={"WWW-Authenticate": "Bearer"})
+        await attach_scope(db, key_user)
+        return key_user
     claims = decode_claims(token) if token else None
     user = await db.get(User, claims["sub"]) if claims else None
     # A token issued before the last password change is no longer valid

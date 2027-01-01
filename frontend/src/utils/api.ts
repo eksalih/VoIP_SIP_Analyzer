@@ -1,4 +1,4 @@
-import type { Call, Analytics, UploadResult, BatchUploadResult, CaptureFile, AuthUser, AdminUser, AuditEntry, CaptureStatus, Overview, AlertItem, SettingsResponse, ChannelList, ChannelInput, NotificationChannel, ReportPreview, NotificationTestResult, FollowupCaller, Department, DepartmentInput, BackupInfo, BackupList } from "../types";
+import type { Call, Analytics, UploadResult, BatchUploadResult, CaptureFile, AuthUser, AdminUser, AuditEntry, CaptureStatus, Overview, AlertItem, SettingsResponse, ChannelList, ChannelInput, NotificationChannel, ReportPreview, NotificationTestResult, FollowupCaller, Department, DepartmentInput, BackupInfo, BackupList, ApiKeyInfo } from "../types";
 import { AUTH_EXPIRED_EVENT, getToken, setToken } from "./auth";
 
 const BASE = import.meta.env.VITE_API_URL || "http://localhost:8000";
@@ -67,6 +67,14 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ values }),
     }),
+
+  getApiKeys: () => apiFetch<{ tokens: ApiKeyInfo[] }>("/api-keys"),
+
+  createApiKey: (body: { name: string; department_ids: number[]; allow_recordings: boolean; expires_days: number | null }) =>
+    apiFetch<ApiKeyInfo & { token: string }>("/api-keys", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+
+  deleteApiKey: (id: number) => apiFetch<void>(`/api-keys/${id}`, { method: "DELETE" }),
 
   getBackups: () => apiFetch<BackupList>("/backups"),
 

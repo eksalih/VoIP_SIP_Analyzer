@@ -222,6 +222,8 @@ pytest -v
 
 Interactive documentation is at `http://localhost:8000/docs`. All endpoints except `/health` and `/auth/login` need an `Authorization: Bearer <token>` header; get the token from `POST /auth/login`.
 
+Other systems should use an **API key** instead of a user login: an admin creates one in Settings → API keys. It looks like `msk_…`, is sent the same way (`Authorization: Bearer msk_…`), is shown only once, and is stored hashed. Keys are read-only, can be limited to departments and given an expiry, and can read recordings only if you allow it. For example: `curl -H "Authorization: Bearer msk_…" http://localhost:8000/calls?limit=50`.
+
 ---
 
 ## Contributing

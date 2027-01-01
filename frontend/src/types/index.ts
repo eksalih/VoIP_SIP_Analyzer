@@ -235,6 +235,11 @@ export interface BackupList {
   automatic: { enabled: boolean; hour: number; keep: number };
 }
 
+export interface ApiKeyInfo {
+  id: number; name: string; prefix: string; department_ids: number[]; allow_recordings: boolean;
+  expires_at: string | null; created_by: string | null; created_at: string | null; last_used_at: string | null;
+}
+
 export interface Department {
   id: number;
   name: string;
